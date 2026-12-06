@@ -1,3 +1,9 @@
+# Legacy build-on-VPS stack (API build + in-compose nginx).
+# Preferred VPS path: compose.ghcr.yml + host nginx via vps-infra (GHCR image, no build).
+# Local dev full stack still uses compose.yml + proxy/nginx.conf.
+
+# ======================================================================================
+
 # Production (Contabo shared VPS): API + data stores only.
 # TLS / public HTTP: host nginx owns 80/443 — see deploy/nginx/ and /root/docs/vps-edge-proxy.md
 # Local dev full stack still uses compose.yml + proxy/nginx.conf
