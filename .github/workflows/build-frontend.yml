@@ -1,12 +1,8 @@
-name: Build Frontend
+name: Build Frontend (legacy Pages)
 
+# Prefer Vercel for the SPA. Set VITE_API_BASE_URL=https://api.islamiccalendarsync.com/api
+# in the Vercel project. This workflow remains for manual GitHub Pages deploys only.
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - "app/**"
-      - ".github/workflows/build-frontend.yml"
   workflow_dispatch:
 
 permissions:

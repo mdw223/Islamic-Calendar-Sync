@@ -1,19 +1,19 @@
-name: Deploy to VPS
+name: Deploy to VPS (legacy)
 
-# Required repo secrets (Actions → VPS SSH; see docs/getting-started/deployment.md §15):
-#   VPS_HOST, VPS_USER, VPS_DEPLOY_PATH, VPS_SSH_KEY (private key; NOT the VPS→GitHub deploy key)
+# Legacy SSH compose build deploy. Prefer GHCR + vps-infra Ansible:
+#   - .github/workflows/publish-api.yml pushes ghcr.io/<owner>/islamic-calendar-sync-api
+#   - https://github.com/mdw223/vps-infra pulls/recreates on the app VPS
+#
+# This workflow is manual-only so it does not fight the new path.
 on:
-  workflow_dispatch: # Manual trigger (you click "Run workflow" in GitHub UI)
-  push:
-    branches: [main] # Runs on any push to main (includes merges)
+  workflow_dispatch:
 
-permissions: {} # No GITHUB_TOKEN permissions needed; SSH key used for deployment
+permissions: {}
 
 jobs:
   deploy:
-    name: Deploy
+    name: Deploy (legacy)
     runs-on: ubuntu-latest
-
     steps:
       - name: SSH and deploy
         uses: appleboy/ssh-action@v1.0.3
@@ -21,7 +21,6 @@ jobs:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          # port: 22  # uncomment if SSH is not on the default port
           script: |
             cd ${{ secrets.VPS_DEPLOY_PATH }}
             git pull

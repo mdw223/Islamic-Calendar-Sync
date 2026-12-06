@@ -1,0 +1,47 @@
+# VPS runtime stack for GHCR (source of truth for vps-infra Ansible).
+# Frontend is on Vercel. Host nginx terminates TLS for api.islamiccalendarsync.com.
+# Local full-stack: compose.yml. Legacy build-on-VPS: compose.prod.yml.
+#
+# On the VPS, Ansible writes .env next to this file (saved as compose.yml) and
+# fetches Sql.Migrations/init.sql into ./init.sql.
+name: ics
+
+services:
+  api:
+    image: ${ICS_API_IMAGE:-ghcr.io/mdw223/islamic-calendar-sync-api:latest}
+    container_name: ics_api
+    ports:
+      - "127.0.0.1:3000:3000"
+    env_file:
+      - .env
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  redis:
+    image: redis:7-alpine
+    container_name: ics_redis
+    restart: unless-stopped
+
+  database:
+    image: postgres:15
+    container_name: ics_postgres
+    env_file:
+      - .env
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres_data:

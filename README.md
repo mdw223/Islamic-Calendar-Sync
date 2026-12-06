@@ -25,7 +25,7 @@ It started as a CSC 490 independent study. The write-up is in [docs/report/FINAL
 | Data | PostgreSQL, Redis |
 | Local / prod | Docker Compose, Nginx reverse proxy |
 
-In development, Nginx on [http://localhost:5000](http://localhost:5000) serves the React app and proxies `/api/*` to Express. Production splits that: the frontend on GitHub Pages, the API on a VPS.
+In development, Nginx on [http://localhost:5000](http://localhost:5000) serves the React app and proxies `/api/*` to Express. Production splits that: the frontend on Vercel (`VITE_API_BASE_URL=https://api.islamiccalendarsync.com/api`), the API as `ghcr.io/<owner>/islamic-calendar-sync-api` deployed via [vps-infra](https://github.com/mdw223/vps-infra).
 
 ## Quick start
 
@@ -46,7 +46,7 @@ curl http://localhost:5000/api/health
 curl http://localhost:5000/api/health/db
 ```
 
-Day-to-day Compose commands, migrations, and debugging are in the [development guide](docs/getting-started/development.md). Deploying the API to a VPS and the app to GitHub Pages is in the [deployment guide](docs/getting-started/deployment.md).
+Day-to-day Compose commands, migrations, and debugging are in the [development guide](docs/getting-started/development.md). API image publish is [`.github/workflows/publish-api.yml`](.github/workflows/publish-api.yml). VPS runtime compose is [`compose.ghcr.yml`](compose.ghcr.yml) (fetched by [vps-infra](https://github.com/mdw223/vps-infra)). Older Pages/VPS notes remain in the [deployment guide](docs/getting-started/deployment.md).
 
 ## Documentation
 
