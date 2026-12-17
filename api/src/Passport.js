@@ -28,9 +28,19 @@ export function assertMagicLinkAllowed(user) {
   }
 }
 
-function googleEmailIsVerified(profile) {
-  const verified = profile?.emails?.[0]?.verified;
-  return verified === true || verified === "true";
+function claimIsTrue(value) {
+  return value === true || value === "true";
+}
+
+// passport-openidconnect copies only the email address onto profile.emails.
+// Google puts email_verified on the ID token, which that library has already
+// validated before this callback runs.
+function googleEmailIsVerified(profile, idToken) {
+  if (claimIsTrue(profile?.emails?.[0]?.verified)) return true;
+  if (claimIsTrue(profile?._json?.email_verified)) return true;
+  if (typeof idToken !== "string") return false;
+  const claims = jwt.decode(idToken);
+  return claimIsTrue(claims?.email_verified);
 }
 
 async function findUserByGoogleEmail(email) {
@@ -117,7 +127,7 @@ passport.use(
           expires_in: params?.expires_in,
           scope: params?.scope,
         };
-        const user = await findOrCreateUserFromGoogleProfile(profile);
+        const user = await findOrCreateUserFromGoogleProfile(profile, idToken);
         req.googleTokens = tokens;
         verified(null, user);
       } catch (err) {
@@ -695,7 +705,7 @@ export const magicLinkVerifyPost = [
    * @param {Object} profile - Google user profile from OAuth (contains email, name, etc.)
    * @returns {Promise<Object>} user object
    */
-export async function findOrCreateUserFromGoogleProfile(profile) {
+export async function findOrCreateUserFromGoogleProfile(profile, idToken) {
     const googleSubject = profile?.id != null ? String(profile.id) : "";
     if (!googleSubject) {
         throw new Error("Google profile did not include a subject identifier");
@@ -713,7 +723,7 @@ export async function findOrCreateUserFromGoogleProfile(profile) {
         if (!email) {
             throw new Error("Google profile did not include an email address");
         }
-        if (!googleEmailIsVerified(profile)) {
+        if (!googleEmailIsVerified(profile, idToken)) {
             throw new Error("Google email is not verified");
         }
 
