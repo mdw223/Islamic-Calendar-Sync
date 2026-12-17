@@ -29,6 +29,8 @@ export class User {
     this.expiresAt = null;
     this.scopes = null;
     this.isExpired = null;
+    this.pendingEmail = null;
+    this.emailChangeExpiresAt = null;
   }
 
   /**
@@ -63,6 +65,8 @@ export class User {
     user.expiresAt = row.expiresat;
     user.scopes = row.scopes;
     user.isExpired = row.isexpired ?? true;
+    user.pendingEmail = row.pendingemail ?? null;
+    user.emailChangeExpiresAt = row.emailchangeexpiresat ?? null;
     return user;
   }
 
@@ -84,6 +88,7 @@ export class User {
       emailUpdates: this.emailUpdates,
       notifications: this.notifications,
       lastLogin: this.lastLogin,
+      pendingEmail: this.pendingEmail,
     };
   }
 }

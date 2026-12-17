@@ -94,6 +94,39 @@ export async function sendMagicLinkEmail({ toEmail, magicLink }) {
   });
 }
 
+export async function sendEmailChangeConfirmation({ toEmail, confirmLink }) {
+  const safeLink = toPlainText(confirmLink);
+
+  return sendMail({
+    from: smtpConfig.FROM,
+    to: toEmail,
+    subject: "Confirm your new email for Islamic Calendar Sync",
+    text: `Hello!\n\nConfirm this email address for Islamic Calendar Sync:\n${safeLink}\n\nThis link expires in 60 minutes. If you did not request this change, you can ignore this email.`,
+    html: `
+      <h3>Hello!</h3>
+      <p>Click the link below to confirm this email address for Islamic Calendar Sync:</p>
+      <p><a href="${toHtmlText(safeLink)}">Confirm email</a></p>
+      <p>This link expires in 60 minutes. If you did not request this change, you can ignore this email.</p>
+    `,
+  });
+}
+
+export async function sendEmailChangeNotice({ toEmail, newEmail }) {
+  const safeNewEmail = toPlainText(newEmail);
+
+  return sendMail({
+    from: smtpConfig.FROM,
+    to: toEmail,
+    subject: "Email change requested for Islamic Calendar Sync",
+    text: `Hello!\n\nA request was made to change the email on your Islamic Calendar Sync account to ${safeNewEmail}.\n\nYour current email stays active until the new address is confirmed. If you did not request this change, sign in and cancel it from Settings.`,
+    html: `
+      <h3>Hello!</h3>
+      <p>A request was made to change the email on your Islamic Calendar Sync account to <strong>${toHtmlText(safeNewEmail)}</strong>.</p>
+      <p>Your current email stays active until the new address is confirmed. If you did not request this change, sign in and cancel it from Settings.</p>
+    `,
+  });
+}
+
 export async function sendContactEmail({ name, email, subject, message }) {
   const safeName = toPlainText(name);
   const safeEmail = toPlainText(email);

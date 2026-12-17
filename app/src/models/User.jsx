@@ -10,6 +10,7 @@ function fromApiRow(row) {
     id: row.userid ?? null,
     name: row.name ?? "",
     email: row.email ?? "",
+    pendingEmail: row.pendingemail ?? row.pendingEmail ?? null,
     createdAt: row.createdat ?? null,
     updatedAt: row.updatedat ?? null,
     lastLogin: row.lastlogin ?? null,
@@ -35,6 +36,7 @@ export const defaultUser = {
   id: null,
   name: "",
   email: "",
+  pendingEmail: null,
   createdAt: null,
   updatedAt: null,
   lastLogin: null,
@@ -63,6 +65,7 @@ export class User {
     this.id = this.userId;
     this.name = normalized.name ?? "";
     this.email = normalized.email ?? "";
+    this.pendingEmail = normalized.pendingEmail ?? null;
     this.createdAt = normalized.createdAt ?? null;
     this.updatedAt = normalized.updatedAt ?? null;
     this.lastLogin = normalized.lastLogin ?? null;
@@ -96,6 +99,7 @@ export class User {
       this.id = this.userId;
       this.name = normalized.name ?? this.name;
       this.email = normalized.email ?? this.email;
+      this.pendingEmail = normalized.pendingEmail ?? this.pendingEmail;
       this.createdAt = normalized.createdAt ?? this.createdAt;
       this.updatedAt = normalized.updatedAt ?? this.updatedAt;
       this.lastLogin = normalized.lastLogin ?? new Date().toISOString();
@@ -138,6 +142,7 @@ export class User {
     const allowed = [
       "name",
       "email",
+      "pendingEmail",
       "language",
       "authProviderTypeId",
       "authProviderName",
@@ -162,6 +167,7 @@ export class User {
       id: this.id,
       name: this.name,
       email: this.email,
+      pendingEmail: this.pendingEmail,
       createdAt: this.createdAt,
       updatedAt: this.updatedAt,
       lastLogin: this.lastLogin,

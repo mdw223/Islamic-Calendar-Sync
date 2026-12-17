@@ -5,6 +5,8 @@ describe("SmtpMailer", () => {
   let mockVerify;
   let sendMagicLinkEmail;
   let sendContactEmail;
+  let sendEmailChangeConfirmation;
+  let sendEmailChangeNotice;
   let verifySmtpConnection;
 
   beforeEach(async () => {
@@ -44,6 +46,8 @@ describe("SmtpMailer", () => {
     const mod = await import("./SmtpMailer.js");
     sendMagicLinkEmail = mod.sendMagicLinkEmail;
     sendContactEmail = mod.sendContactEmail;
+    sendEmailChangeConfirmation = mod.sendEmailChangeConfirmation;
+    sendEmailChangeNotice = mod.sendEmailChangeNotice;
     verifySmtpConnection = mod.verifySmtpConnection;
   });
 
@@ -79,6 +83,36 @@ describe("SmtpMailer", () => {
     expect(payload.subject).not.toContain("<script>");
     expect(payload.html).not.toContain("<script>");
     expect(payload.html).not.toContain("onerror");
+  });
+
+  test("sendEmailChangeConfirmation sends a confirm link to the new address", async () => {
+    const link = "https://example.com/api/auth/email-change/verify?token=abc";
+    await sendEmailChangeConfirmation({
+      toEmail: "new@example.com",
+      confirmLink: link,
+    });
+
+    expect(mockSendMail).toHaveBeenCalledTimes(1);
+    const payload = mockSendMail.mock.calls[0][0];
+    expect(payload.to).toBe("new@example.com");
+    expect(payload.subject).toBe("Confirm your new email for Islamic Calendar Sync");
+    expect(payload.text).toContain(link);
+    expect(payload.html).toContain("Confirm email");
+  });
+
+  test("sendEmailChangeNotice informs the current address without a confirm link", async () => {
+    await sendEmailChangeNotice({
+      toEmail: "old@example.com",
+      newEmail: "new@example.com",
+    });
+
+    expect(mockSendMail).toHaveBeenCalledTimes(1);
+    const payload = mockSendMail.mock.calls[0][0];
+    expect(payload.to).toBe("old@example.com");
+    expect(payload.subject).toBe("Email change requested for Islamic Calendar Sync");
+    expect(payload.text).toContain("new@example.com");
+    expect(payload.text).not.toContain("email-change/verify");
+    expect(payload.html).not.toContain("email-change/verify");
   });
 
   test("verifySmtpConnection returns false when verify fails", async () => {

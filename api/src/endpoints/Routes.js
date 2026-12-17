@@ -42,6 +42,7 @@ import UpdateUserLocation from './user-locations/UpdateUserLocation.js';
 import DeleteUserLocation from './user-locations/DeleteUserLocation.js';
 import SyncOfflineUserLocations from './user-locations/SyncOfflineUserLocations.js';
 import UpdateCurrentUser from './users/UpdateCurrentUser.js';
+import { emailChangeVerifyGet, emailChangeConfirmPost } from './users/EmailChange.js';
 import { RequireSubscriptionToken } from '../middleware/AuthMiddleware.js';
 import GetSubscriptionEvents from './subscription/GetSubscriptionEvents.js';
 import GetSubscriptionUrls from './subscription/GetSubscriptionUrls.js';
@@ -93,6 +94,8 @@ router.post("/auth/magiclink/send", ...magicLinkSend);
 router.get("/login/check-email", checkEmailPage);
 router.get("/auth/magiclink/verify", magicLinkVerifyGet);
 router.post("/auth/magiclink/confirm", ...magicLinkVerifyPost);
+router.get("/auth/email-change/verify", emailChangeVerifyGet);
+router.post("/auth/email-change/confirm", emailChangeConfirmPost);
 router.post("/contact", ...submitContact);
 
 // Subscription management (Bearer JWT)

@@ -59,13 +59,15 @@ Production:  https://api.yourdomain.com/api
 - `POST /auth/magiclink/send`
 - `GET /auth/magiclink/verify`
 - `GET /login/check-email`
+- `GET /auth/email-change/verify`
+- `POST /auth/email-change/confirm`
 
 > Microsoft/Apple strategies are implemented but routes are currently commented out in `api/src/endpoints/Routes.js`.
 
 ### Users
 
 - `GET /users/me`
-- `PUT /users/me`
+- `PUT /users/me` (profile fields save immediately; a requested email change stays pending until the new address confirms)
 - `DELETE /users/me`
 - `POST /users/logout`
 - `GET /users/:userId` (same-user/admin policy)

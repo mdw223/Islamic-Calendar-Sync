@@ -14,6 +14,7 @@ The current active model is event-focused (not prayer-time focused).
 
 - Authenticated account profile
 - Owns events, preferences, locations, subscription URLs, and logs
+- Stores one pending email change on `PendingEmail`, `EmailChangeTokenHash`, and `EmailChangeExpiresAt` until the new mailbox confirms
 
 ### Event
 
@@ -112,6 +113,7 @@ Users contain an event configuration such as the range of dates to add Islamic c
 Users contain language settings on the user record. Location/timezone settings are now stored in `UserLocation` records (up to 3 saved locations per user) and selected per feature flow.
 Users contain a prayer configuration for specifying the range for which to generate prayer times, method of Asr calculation, method of prayer time calculation (Hanafi), and other configuration options.
 Users contain authentication provider information (`AuthProviderTypeId`) to specify which authentication method the user account uses (Google, Microsoft, Apple, or Email). OAuth credentials (access tokens, refresh tokens, expiry, scopes) are stored directly on the User for authentication purposes.
+A requested email change is stored on the same User row until confirmation. `Email` remains the login identity, `PendingEmail` holds the unconfirmed address, `EmailChangeTokenHash` stores a SHA-256 hash of the confirmation token, and `EmailChangeExpiresAt` is the confirmation deadline.
 
 ### AuthProviderType
 
@@ -170,6 +172,9 @@ erDiagram
         int UserId PK
         varchar Name
         varchar Email UK
+        varchar PendingEmail
+        varchar EmailChangeTokenHash UK
+        timestamptz EmailChangeExpiresAt
         timestamp CreatedAt
         timestamp UpdatedAt
         timestamp LastLogin

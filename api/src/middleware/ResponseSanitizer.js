@@ -7,7 +7,9 @@ const REDACT_KEYS = new Set([
   "accessToken",
   "refreshToken",
   "accesstoken",
-  "refreshtoken"
+  "refreshtoken",
+  "emailChangeTokenHash",
+  "emailchangetokenhash",
 ]);
 
 /**

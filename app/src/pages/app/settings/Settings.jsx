@@ -29,6 +29,14 @@ import {
 import { useUser } from "../../../contexts/UserContext";
 import { useCalendar } from "../../../contexts/CalendarContext";
 import APIClient from "../../../util/ApiClient";
+import { validateUserEmail } from "../../../models/User";
+
+const EMAIL_CHANGE_MESSAGES = {
+  confirmed: "Your email has been updated.",
+  expired: "That email confirmation link has expired. Request the change again from Settings.",
+  taken: "That email is already in use, so the change was not applied.",
+  invalid: "That email confirmation link is invalid or has already been used.",
+};
 
 const LANGUAGE_OPTIONS = ["en", "ar", "ur", "fr", "tr", "id"];
 const SECTION_SCROLL_MARGIN = "160px";
@@ -52,11 +60,13 @@ export default function Settings() {
     saveUserProfile,
     addUserLocation,
     removeUserLocation,
+    refreshUser,
   } = useUser();
 
   const { generatedYearsRange } = useCalendar();
   const isLoggedIn = user?.isLoggedIn;
   const [name, setName] = useState(user?.name ?? "");
+  const [email, setEmail] = useState(user?.email ?? "");
   const [language, setLanguage] = useState(user?.language ?? "en");
   const [use24HourTime, setUse24HourTime] = useState(!!user?.use24HourTime);
   const [showArabicEventText, setShowArabicEventText] = useState(
@@ -70,6 +80,7 @@ export default function Settings() {
     Intl.DateTimeFormat().resolvedOptions().timeZone ?? "UTC",
   );
   const [error, setError] = useState("");
+  const [emailChangeNotice, setEmailChangeNotice] = useState("");
   const [saved, setSaved] = useState(false);
   const [isLookingUpCity, setIsLookingUpCity] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -145,10 +156,40 @@ export default function Settings() {
 
   useEffect(() => {
     setName(user?.name ?? "");
+    setEmail(user?.email ?? "");
     setLanguage(user?.language ?? "en");
     setUse24HourTime(!!user?.use24HourTime);
     setShowArabicEventText(user?.showArabicEventText !== false);
   }, [user]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const emailChange = params.get("emailChange");
+    if (!emailChange) return;
+
+    const notice = EMAIL_CHANGE_MESSAGES[emailChange];
+    if (notice) {
+      setEmailChangeNotice(notice);
+      if (emailChange !== "confirmed") {
+        setError(notice);
+      }
+    }
+
+    if (emailChange === "confirmed") {
+      refreshUser().catch(() => {});
+    }
+
+    params.delete("emailChange");
+    const nextSearch = params.toString();
+    navigate(
+      {
+        pathname: location.pathname,
+        search: nextSearch ? `?${nextSearch}` : "",
+        hash: location.hash || "profile",
+      },
+      { replace: true },
+    );
+  }, [location.hash, location.pathname, location.search, navigate, refreshUser]);
 
   useEffect(() => {
     loadSubscriptionUrls();
@@ -218,15 +259,44 @@ export default function Settings() {
 
   async function handleSaveProfile() {
     setError("");
+    setEmailChangeNotice("");
     const previousLanguage = user?.language ?? "en";
     const languageChanged = previousLanguage !== language;
+    const trimmedEmail = email.trim();
 
-    await saveUserProfile({
-      name,
-      language,
-      use24HourTime,
-      showArabicEventText,
-    });
+    if (isLoggedIn && !validateUserEmail(trimmedEmail)) {
+      setError("Please provide a valid email address.");
+      return;
+    }
+
+    try {
+      const updates = {};
+      if (name !== (user?.name ?? "")) updates.name = name;
+      if (language !== (user?.language ?? "en")) updates.language = language;
+      if (use24HourTime !== !!user?.use24HourTime) {
+        updates.use24HourTime = use24HourTime;
+      }
+      if (showArabicEventText !== (user?.showArabicEventText !== false)) {
+        updates.showArabicEventText = showArabicEventText;
+      }
+      if (isLoggedIn) {
+        updates.email = trimmedEmail;
+      }
+
+      const result = await saveUserProfile(updates);
+      if (result?.emailChangePending) {
+        setEmailChangeNotice(
+          result.message ||
+            "Check the new email to confirm the change. A notice was also sent to your current email.",
+        );
+      } else if (result?.message && result.emailChangePending === false) {
+        setEmailChangeNotice(result.message);
+      }
+    } catch (err) {
+      setError(err?.message ?? "Failed to save profile.");
+      return;
+    }
+
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
 
@@ -431,11 +501,36 @@ export default function Settings() {
           Profile
         </Typography>
         <Stack spacing={2}>
+          {emailChangeNotice && (
+            <Alert
+              severity={emailChangeNotice === EMAIL_CHANGE_MESSAGES.confirmed ? "success" : "info"}
+              onClose={() => setEmailChangeNotice("")}
+            >
+              {emailChangeNotice}
+            </Alert>
+          )}
+          {isLoggedIn && user?.pendingEmail && (
+            <Alert severity="info">
+              A confirmation link was sent to {user.pendingEmail}. A notice was
+              also sent to your current email. Your login email stays {user.email}{" "}
+              until the new address is confirmed. Save profile with your current
+              email to cancel the pending change.
+            </Alert>
+          )}
           {isLoggedIn && (
             <TextField
               label="Name"
               value={name}
               onChange={(e) => setName(e.target.value)}
+              fullWidth
+            />
+          )}
+          {isLoggedIn && (
+            <TextField
+              label="Email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
               fullWidth
             />
           )}

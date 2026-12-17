@@ -1,6 +1,13 @@
-function handleResponse(response) {
+async function handleResponse(response) {
   if (!response.ok) {
-    const err = new Error(`HTTP error! status: ${response.status}`);
+    let message = `HTTP error! status: ${response.status}`;
+    try {
+      const data = await response.json();
+      if (data?.message) message = data.message;
+    } catch {
+      // Keep the generic HTTP message when the error body is not JSON.
+    }
+    const err = new Error(message);
     err.status = response.status;
     throw err;
   }

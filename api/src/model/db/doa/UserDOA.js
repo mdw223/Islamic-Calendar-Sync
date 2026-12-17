@@ -1,4 +1,4 @@
-import { query } from "../../db/DBConnection.js";
+import { getConnection, query } from "../../db/DBConnection.js";
 import { User } from "../../models/User.js";
 
 /**
@@ -132,5 +132,130 @@ export default class UserDOA {
       [userId],
     );
     return result.rowCount > 0;
+  }
+
+  /**
+   * @param {string} tokenHash
+   * @returns {Promise<ReturnType<User.fromRow>|null>}
+   */
+  static async findUserByEmailChangeTokenHash(tokenHash) {
+    const result = await query(
+      `SELECT * FROM "User" WHERE emailchangetokenhash = $1`,
+      [tokenHash],
+    );
+    const row = result.rows[0];
+    return row ? User.fromRow(row) : null;
+  }
+
+  /**
+   * @param {string} pendingEmail
+   * @returns {Promise<ReturnType<User.fromRow>|null>}
+   */
+  static async findUserByPendingEmail(pendingEmail) {
+    const result = await query(
+      `SELECT * FROM "User" WHERE pendingemail = $1`,
+      [pendingEmail],
+    );
+    const row = result.rows[0];
+    return row ? User.fromRow(row) : null;
+  }
+
+  /**
+   * Replace any earlier pending email change for this user.
+   * @param {number} userId
+   * @param {string} pendingEmail
+   * @param {string} tokenHash
+   * @param {Date} expiresAt
+   * @returns {Promise<ReturnType<User.fromRow>|null>}
+   */
+  static async setEmailChangeRequest(userId, pendingEmail, tokenHash, expiresAt) {
+    await query(
+      `UPDATE "User"
+       SET pendingemail = $2,
+           emailchangetokenhash = $3,
+           emailchangeexpiresat = $4,
+           updatedat = NOW()
+       WHERE userid = $1`,
+      [userId, pendingEmail, tokenHash, expiresAt],
+    );
+    return this.findById(userId);
+  }
+
+  /**
+   * @param {number} userId
+   * @returns {Promise<ReturnType<User.fromRow>|null>}
+   */
+  static async clearEmailChangeRequest(userId) {
+    await query(
+      `UPDATE "User"
+       SET pendingemail = NULL,
+           emailchangetokenhash = NULL,
+           emailchangeexpiresat = NULL,
+           updatedat = NOW()
+       WHERE userid = $1`,
+      [userId],
+    );
+    return this.findById(userId);
+  }
+
+  /**
+   * Apply a pending email change if it is still valid and unused.
+   * @param {number} userId
+   * @returns {Promise<{ ok: true, user: ReturnType<User.fromRow> } | { ok: false, reason: "invalid" | "taken" }>}
+   */
+  static async confirmEmailChange(userId) {
+    const connection = await getConnection();
+    try {
+      await connection.query("BEGIN");
+
+      const current = await connection.query(
+        `SELECT pendingemail, emailchangeexpiresat
+         FROM "User"
+         WHERE userid = $1
+         FOR UPDATE`,
+        [userId],
+      );
+      const row = current.rows[0];
+      const pendingEmail = row?.pendingemail ?? null;
+      const expiresAt = row?.emailchangeexpiresat
+        ? new Date(row.emailchangeexpiresat)
+        : null;
+
+      if (!pendingEmail || !expiresAt || expiresAt.getTime() <= Date.now()) {
+        await connection.query("ROLLBACK");
+        return { ok: false, reason: "invalid" };
+      }
+
+      const taken = await connection.query(
+        `SELECT userid
+         FROM "User"
+         WHERE email = $1 AND userid <> $2
+         LIMIT 1`,
+        [pendingEmail, userId],
+      );
+      if (taken.rowCount > 0) {
+        await connection.query("ROLLBACK");
+        return { ok: false, reason: "taken" };
+      }
+
+      await connection.query(
+        `UPDATE "User"
+         SET email = pendingemail,
+             pendingemail = NULL,
+             emailchangetokenhash = NULL,
+             emailchangeexpiresat = NULL,
+             updatedat = NOW()
+         WHERE userid = $1`,
+        [userId],
+      );
+
+      await connection.query("COMMIT");
+      return { ok: true, user: await this.findById(userId) };
+    } catch (err) {
+      await connection.query("ROLLBACK");
+      throw err;
+    } finally {
+      connection.release();
+    }
   }
 }
