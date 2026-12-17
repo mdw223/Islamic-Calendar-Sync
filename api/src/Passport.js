@@ -469,6 +469,15 @@ export const checkEmailPage = (req, res, next) => {
   });
 };
 
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 /**
  * GET /auth/magiclink/verify
  * Shows a confirmation page to prevent bots from auto-consuming magic links.
@@ -480,7 +489,7 @@ export const magicLinkVerifyGet = (req, res) => {
     return res.redirect(`${appConfig.BASE_URL}/auth/login?error=missing_token`);
   }
 
-  // Render a simple confirmation page with a button to continue
+  const logoSrc = escapeHtml(`${appConfig.BASE_URL || ""}/ics-logo.png`);
   res.send(`
 <!DOCTYPE html>
 <html lang="en">
@@ -488,75 +497,121 @@ export const magicLinkVerifyGet = (req, res) => {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Confirm Login - Islamic Calendar Sync</title>
+  <link rel="icon" type="image/png" href="${logoSrc}">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:400,500,700,800&display=swap" />
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      font-family: "Roboto", "Inter", system-ui, sans-serif;
+      background: #f8fafc;
+      color: #0f172a;
       min-height: 100vh;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 20px;
+      padding: 24px;
+      position: relative;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
     }
-    .container {
-      background: white;
-      border-radius: 16px;
-      padding: 48px 32px;
-      max-width: 400px;
+    body::before {
+      content: "";
+      position: absolute;
+      top: -180px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 900px;
+      height: 600px;
+      background: radial-gradient(ellipse at center, rgba(16, 185, 129, 0.16) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .card {
+      position: relative;
+      z-index: 1;
+      background: #ffffff;
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      border-radius: 20px;
+      padding: 40px 32px 32px;
+      max-width: 440px;
       width: 100%;
       text-align: center;
-      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+      box-shadow: 0 24px 64px rgba(15, 23, 42, 0.12);
     }
     .logo {
       width: 64px;
       height: 64px;
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-      border-radius: 50%;
-      display: flex;
+      object-fit: contain;
+      margin: 0 auto 12px;
+    }
+    .brand {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 18px;
+    }
+    .badge {
+      display: inline-flex;
       align-items: center;
-      justify-content: center;
-      margin: 0 auto 24px;
-      font-size: 32px;
+      gap: 7px;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: #059669;
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.25);
+      border-radius: 100px;
+      padding: 5px 14px;
+      margin-bottom: 18px;
     }
     h1 {
-      color: #1a1a2e;
-      font-size: 24px;
+      color: #0f172a;
+      font-size: 1.85rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
       margin-bottom: 12px;
     }
-    p {
-      color: #666;
-      font-size: 16px;
-      line-height: 1.5;
-      margin-bottom: 32px;
+    .accent {
+      background: linear-gradient(135deg, #10b981, #34d399);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
     }
-    .email {
-      color: #667eea;
-      font-weight: 600;
+    .lead {
+      color: #475569;
+      font-size: 1rem;
+      line-height: 1.6;
+      margin-bottom: 28px;
     }
     button {
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-      color: white;
-      border: none;
-      padding: 16px 32px;
-      font-size: 16px;
-      font-weight: 600;
-      border-radius: 8px;
-      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       width: 100%;
-      transition: transform 0.2s, box-shadow 0.2s;
+      background: #10b981;
+      color: #fff;
+      border: 1.5px solid #10b981;
+      padding: 14px 32px;
+      font-family: inherit;
+      font-size: 1rem;
+      font-weight: 600;
+      border-radius: 50px;
+      cursor: pointer;
+      transition: background 0.18s, transform 0.18s, box-shadow 0.18s, border-color 0.18s;
     }
     button:hover {
+      background: #059669;
+      border-color: #059669;
       transform: translateY(-2px);
-      box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
+      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.35);
     }
     button:active {
       transform: translateY(0);
     }
     .security-note {
-      margin-top: 24px;
-      font-size: 12px;
-      color: #999;
+      margin-top: 20px;
+      font-size: 0.8125rem;
+      line-height: 1.5;
+      color: #64748b;
     }
     .spinner {
       display: none;
@@ -566,7 +621,6 @@ export const magicLinkVerifyGet = (req, res) => {
       border-top-color: transparent;
       border-radius: 50%;
       animation: spin 1s linear infinite;
-      margin: 0 auto;
     }
     @keyframes spin {
       to { transform: rotate(360deg); }
@@ -580,10 +634,12 @@ export const magicLinkVerifyGet = (req, res) => {
   </style>
 </head>
 <body>
-  <div class="container">
-    <div class="logo">🕌</div>
-    <h1>Confirm Your Login</h1>
-    <p>Click the button below to sign in to Islamic Calendar Sync</p>
+  <div class="card">
+    <img class="logo" src="${logoSrc}" alt="Islamic Calendar Sync" width="64" height="64">
+    <p class="brand">Islamic Calendar Sync</p>
+    <span class="badge">Sign-in confirmation</span>
+    <h1>Confirm your <span class="accent">login</span></h1>
+    <p class="lead">Click the button below to sign in to Islamic Calendar Sync.</p>
     <form action="/api/auth/magiclink/confirm" method="POST">
       <input type="hidden" name="token" value="${encodeURIComponent(token)}">
       <button type="submit" id="submitBtn">

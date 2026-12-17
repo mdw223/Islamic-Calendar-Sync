@@ -2,8 +2,8 @@ services:
   # Backend API Service
   api:
     build:
-      context: ./api
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: api/Dockerfile
     container_name: api_service
     env_file:
       - .env
