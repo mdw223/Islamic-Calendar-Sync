@@ -64,6 +64,11 @@ function googleProfile({
   };
 }
 
+function googleIdToken(claims) {
+  const payload = Buffer.from(JSON.stringify(claims)).toString("base64url");
+  return `e30.${payload}.sig`;
+}
+
 describe("Google identity and one sign-in method", () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -176,6 +181,53 @@ describe("Google identity and one sign-in method", () => {
       ),
     ).rejects.toThrow("This email is already linked to a different Google account");
     expect(updateUser).not.toHaveBeenCalled();
+    expect(createUser).not.toHaveBeenCalled();
+  });
+
+  test("accepts email_verified from the Google ID token when the profile omits it", async () => {
+    getUserByGoogleSubject.mockResolvedValue(null);
+    getUserByEmail.mockResolvedValue(null);
+    createUser.mockResolvedValue({
+      userId: 11,
+      email: "new@gmail.com",
+      googleSubject: "google-sub-2",
+    });
+    findById.mockResolvedValue({
+      userId: 11,
+      email: "new@gmail.com",
+      googleSubject: "google-sub-2",
+    });
+
+    await findOrCreateUserFromGoogleProfile(
+      {
+        id: "google-sub-2",
+        displayName: "Ali",
+        emails: [{ value: "new@gmail.com" }],
+      },
+      googleIdToken({ email: "new@gmail.com", email_verified: true }),
+    );
+
+    expect(createUser).toHaveBeenCalledWith({
+      email: "new@gmail.com",
+      name: "Ali",
+      authProviderTypeId: AuthProviderTypeId.GOOGLE,
+      googleSubject: "google-sub-2",
+    });
+  });
+
+  test("rejects an ID token that says the Google email is not verified", async () => {
+    getUserByGoogleSubject.mockResolvedValue(null);
+
+    await expect(
+      findOrCreateUserFromGoogleProfile(
+        {
+          id: "google-sub-1",
+          displayName: "Ali",
+          emails: [{ value: "old@gmail.com" }],
+        },
+        googleIdToken({ email_verified: false }),
+      ),
+    ).rejects.toThrow("Google email is not verified");
     expect(createUser).not.toHaveBeenCalled();
   });
 
