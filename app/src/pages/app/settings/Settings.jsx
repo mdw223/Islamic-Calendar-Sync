@@ -890,7 +890,11 @@ export default function Settings() {
               {dangerError}
             </Alert>
           )}
-          <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+          <Stack
+            direction={{ xs: "column", sm: "row" }}
+            spacing={1.5}
+            sx={{ justifyContent: "center", alignItems: "center" }}
+          >
             <Button
               component={RouterLink}
               to="/data-policy"
