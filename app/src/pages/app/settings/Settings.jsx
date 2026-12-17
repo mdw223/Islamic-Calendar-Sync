@@ -36,6 +36,9 @@ import {
 import APIClient from "../../../util/ApiClient";
 import { validateUserEmail } from "../../../models/User";
 
+const EMAIL_CHANGE_PENDING_MESSAGE =
+  "Check the new email to confirm the change. A notice was also sent to your current email.";
+
 const EMAIL_CHANGE_MESSAGES = {
   confirmed: "Your email has been updated.",
   "confirmed-google":
@@ -58,7 +61,18 @@ function isSuccessNotice(notice) {
   return (
     notice === EMAIL_CHANGE_MESSAGES.confirmed ||
     notice === EMAIL_CHANGE_MESSAGES["confirmed-google"] ||
+    notice === EMAIL_CHANGE_PENDING_MESSAGE ||
     notice === GOOGLE_LINK_MESSAGES.connected
+  );
+}
+
+function isErrorNotice(notice) {
+  return (
+    notice === EMAIL_CHANGE_MESSAGES.expired ||
+    notice === EMAIL_CHANGE_MESSAGES.taken ||
+    notice === EMAIL_CHANGE_MESSAGES.invalid ||
+    notice === GOOGLE_LINK_MESSAGES.conflict ||
+    notice === GOOGLE_LINK_MESSAGES.failed
   );
 }
 
@@ -200,7 +214,7 @@ export default function Settings() {
       const notice = EMAIL_CHANGE_MESSAGES[emailChange];
       if (notice) {
         setEmailChangeNotice(notice);
-        if (!isSuccessNotice(notice)) {
+        if (isErrorNotice(notice)) {
           notifyError(notice);
         }
       }
@@ -215,7 +229,7 @@ export default function Settings() {
       const notice = GOOGLE_LINK_MESSAGES[googleLink];
       if (notice) {
         setEmailChangeNotice(notice);
-        if (!isSuccessNotice(notice)) {
+        if (isErrorNotice(notice)) {
           notifyError(notice);
         }
       }
@@ -337,10 +351,7 @@ export default function Settings() {
 
       const result = await saveUserProfile(updates);
       if (result?.emailChangePending) {
-        setEmailChangeNotice(
-          result.message ||
-            "Check the new email to confirm the change. A notice was also sent to your current email.",
-        );
+        setEmailChangeNotice(result.message || EMAIL_CHANGE_PENDING_MESSAGE);
       } else if (result?.message && result.emailChangePending === false) {
         setEmailChangeNotice(result.message);
       }
@@ -472,7 +483,7 @@ export default function Settings() {
   const isEmailAuth =
     isLoggedIn &&
     (user?.authProviderTypeId === 4 || user?.authProviderName === "Email");
-  const emailChangeIsError = !!emailChangeNotice && !isSuccessNotice(emailChangeNotice);
+  const emailChangeIsError = isErrorNotice(emailChangeNotice);
 
   return (
     <Box
@@ -598,6 +609,11 @@ export default function Settings() {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              helperText={
+                user?.pendingEmail
+                  ? `Confirmation pending for ${user.pendingEmail}. This field stays your current login email until you confirm.`
+                  : undefined
+              }
               fullWidth
             />
           )}
