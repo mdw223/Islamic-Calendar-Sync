@@ -19,6 +19,7 @@ import {
 } from "@mui/material";
 import { ArrowLeft, ArrowRight, CheckCircle2, Copy, HelpCircle, Pencil, Trash2 } from "lucide-react";
 import { useUser } from "../../../contexts/UserContext";
+import { errorOutlineSx, useErrorFeedback } from "../../../contexts/ErrorFeedback";
 import APIClient from "../../../util/ApiClient";
 import { SubscriptionDefinitionId } from "../../../Constants";
 
@@ -49,7 +50,7 @@ export default function ManageSubscriptions() {
   const [tab, setTab] = useState(0);
   const [step, setStep] = useState(0);
   const [loading, setLoading] = useState(false);
-  const [actionError, setActionError] = useState("");
+  const [actionError, setActionError] = useErrorFeedback();
   const [maxActiveUrls, setMaxActiveUrls] = useState(3);
 
   const [definitions, setDefinitions] = useState([]);
@@ -262,9 +263,15 @@ export default function ManageSubscriptions() {
       {!user?.isLoggedIn ? null : (
         <>
 
-      {!!actionError && <Alert severity="error">{actionError}</Alert>}
-
-      <Paper variant="outlined" sx={{ p: 2 }}>
+      <Paper
+        variant="outlined"
+        sx={{ p: 2, ...errorOutlineSx(!!actionError) }}
+      >
+        {!!actionError && (
+          <Alert severity="error" sx={{ mb: 2 }}>
+            {actionError}
+          </Alert>
+        )}
         <Tabs value={tab} onChange={(_, v) => setTab(v)}>
           <Tab label="Existing Subscriptions" />
           <Tab label={isEditing ? "Edit Subscription" : "Create Subscription"} />

@@ -13,6 +13,7 @@ import {
   Typography,
 } from "@mui/material";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { errorOutlineSx, useErrorFeedback } from "../../contexts/ErrorFeedback";
 
 export default function GenerateYearsModal({
   open,
@@ -33,7 +34,7 @@ export default function GenerateYearsModal({
   );
   const [selectedTimezone, setSelectedTimezone] = useState(browserTimezone);
   const [generationScope, setGenerationScope] = useState("selected");
-  const [generateError, setGenerateError] = useState("");
+  const [generateError, setGenerateError] = useErrorFeedback();
 
   const yearChoices = useMemo(
     () =>
@@ -126,7 +127,13 @@ export default function GenerateYearsModal({
   ]);
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
+    <Dialog
+      open={open}
+      onClose={onClose}
+      fullWidth
+      maxWidth="xs"
+      slotProps={{ paper: { sx: errorOutlineSx(!!generateError) } }}
+    >
       <DialogTitle>Generate Islamic Events</DialogTitle>
       <DialogContent sx={{ pt: 2, display: "grid", gap: 1.5 }}>
         <FormControl size="small" fullWidth sx={{ marginTop: 1 }}>

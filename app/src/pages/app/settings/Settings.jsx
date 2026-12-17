@@ -28,6 +28,11 @@ import {
 } from "@mui/material";
 import { useUser } from "../../../contexts/UserContext";
 import { useCalendar } from "../../../contexts/CalendarContext";
+import {
+  errorOutlineSx,
+  useErrorFeedback,
+  useNotifyError,
+} from "../../../contexts/ErrorFeedback";
 import APIClient from "../../../util/ApiClient";
 import { validateUserEmail } from "../../../models/User";
 
@@ -81,7 +86,10 @@ export default function Settings() {
   const [timezone, setTimezone] = useState(
     Intl.DateTimeFormat().resolvedOptions().timeZone ?? "UTC",
   );
-  const [error, setError] = useState("");
+  const notifyError = useNotifyError();
+  const [profileError, setProfileError] = useErrorFeedback();
+  const [locationError, setLocationError] = useErrorFeedback();
+  const [dangerError, setDangerError] = useErrorFeedback();
   const [emailChangeNotice, setEmailChangeNotice] = useState("");
   const [saved, setSaved] = useState(false);
   const [isLookingUpCity, setIsLookingUpCity] = useState(false);
@@ -95,7 +103,8 @@ export default function Settings() {
   const dangerSectionRef = useRef(null);
   const skipNextHashScrollRef = useRef(false);
   const [subscriptionLoading, setSubscriptionLoading] = useState(false);
-  const [subscriptionActionError, setSubscriptionActionError] = useState("");
+  const [subscriptionActionError, setSubscriptionActionError] =
+    useErrorFeedback();
   const [maxActiveUrls, setMaxActiveUrls] = useState(3);
 
   const currentHash = location.hash.replace(/^#/, "");
@@ -173,7 +182,7 @@ export default function Settings() {
     if (notice) {
       setEmailChangeNotice(notice);
       if (emailChange !== "confirmed" && emailChange !== "confirmed-google") {
-        setError(notice);
+        notifyError(notice);
       }
     }
 
@@ -191,7 +200,14 @@ export default function Settings() {
       },
       { replace: true },
     );
-  }, [location.hash, location.pathname, location.search, navigate, refreshUser]);
+  }, [
+    location.hash,
+    location.pathname,
+    location.search,
+    navigate,
+    notifyError,
+    refreshUser,
+  ]);
 
   useEffect(() => {
     loadSubscriptionUrls();
@@ -260,14 +276,14 @@ export default function Settings() {
   );
 
   async function handleSaveProfile() {
-    setError("");
+    setProfileError("");
     setEmailChangeNotice("");
     const previousLanguage = user?.language ?? "en";
     const languageChanged = previousLanguage !== language;
     const trimmedEmail = email.trim();
 
     if (isLoggedIn && !validateUserEmail(trimmedEmail)) {
-      setError("Please provide a valid email address.");
+      setProfileError("Please provide a valid email address.");
       return;
     }
 
@@ -295,7 +311,7 @@ export default function Settings() {
         setEmailChangeNotice(result.message);
       }
     } catch (err) {
-      setError(err?.message ?? "Failed to save profile.");
+      setProfileError(err?.message ?? "Failed to save profile.");
       return;
     }
 
@@ -320,9 +336,9 @@ export default function Settings() {
   }
 
   async function handleAddLocation() {
-    setError("");
+    setLocationError("");
     if (!locationName.trim()) {
-      setError("Location name is required.");
+      setLocationError("Location name is required.");
       return;
     }
     try {
@@ -337,15 +353,15 @@ export default function Settings() {
       setLatitude("");
       setLongitude("");
     } catch (err) {
-      setError(err.message ?? "Failed to add location.");
+      setLocationError(err.message ?? "Failed to add location.");
     }
   }
 
   async function handleLookupCity() {
-    setError("");
+    setLocationError("");
     const query = cityQuery.trim();
     if (!query) {
-      setError("Enter a city name to look up.");
+      setLocationError("Enter a city name to look up.");
       return;
     }
 
@@ -371,7 +387,7 @@ export default function Settings() {
         setTimezone(match.timezone);
       }
     } catch (err) {
-      setError(err.message ?? "Failed to look up city.");
+      setLocationError(err.message ?? "Failed to look up city.");
     } finally {
       setIsLookingUpCity(false);
     }
@@ -406,18 +422,23 @@ export default function Settings() {
 
   async function handleDeleteAccount() {
     if (deleteWorking) return;
-    setError("");
+    setDangerError("");
     setDeleteWorking(true);
     try {
       await deleteAccount();
       closeDeleteDialog();
       navigate("/");
     } catch (err) {
-      setError(err?.message ?? "Failed to delete account.");
+      setDangerError(err?.message ?? "Failed to delete account.");
     } finally {
       setDeleteWorking(false);
     }
   }
+
+  const emailChangeIsError =
+    !!emailChangeNotice &&
+    emailChangeNotice !== EMAIL_CHANGE_MESSAGES.confirmed &&
+    emailChangeNotice !== EMAIL_CHANGE_MESSAGES["confirmed-google"];
 
   return (
     <Box
@@ -492,6 +513,7 @@ export default function Settings() {
           p: { xs: 1.5, sm: 2 },
           scrollMarginTop: SECTION_SCROLL_MARGIN,
           minWidth: 0,
+          ...errorOutlineSx(!!profileError || emailChangeIsError),
         }}
       >
         <Typography
@@ -503,6 +525,7 @@ export default function Settings() {
           Profile
         </Typography>
         <Stack spacing={2}>
+          {!!profileError && <Alert severity="error">{profileError}</Alert>}
           {emailChangeNotice && (
             <Alert
               severity={
@@ -642,6 +665,7 @@ export default function Settings() {
             p: { xs: 1.5, sm: 2 },
             scrollMarginTop: SECTION_SCROLL_MARGIN,
             minWidth: 0,
+            ...errorOutlineSx(!!subscriptionActionError),
           }}
         >
           <Typography
@@ -738,6 +762,7 @@ export default function Settings() {
           p: { xs: 1.5, sm: 2 },
           scrollMarginTop: SECTION_SCROLL_MARGIN,
           minWidth: 0,
+          ...errorOutlineSx(!!locationError),
         }}
       >
         <Typography
@@ -752,6 +777,7 @@ export default function Settings() {
           Add up to 3 locations for event generation and sync.
         </Typography>
         <Stack spacing={1.5}>
+          {!!locationError && <Alert severity="error">{locationError}</Alert>}
           <TextField
             label="City Lookup"
             value={cityQuery}
@@ -831,12 +857,6 @@ export default function Settings() {
         </Stack>
       </Paper>
 
-      {!!error && (
-        <Typography color="error" variant="body2">
-          {error}
-        </Typography>
-      )}
-
       {isLoggedIn && (
         <Paper
           component="section"
@@ -865,6 +885,11 @@ export default function Settings() {
             Deleting your account is permanent. All your account data and
             associated records will be removed.
           </Typography>
+          {!!dangerError && (
+            <Alert severity="error" sx={{ mb: 1.5 }}>
+              {dangerError}
+            </Alert>
+          )}
           <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
             <Button
               component={RouterLink}
@@ -877,7 +902,10 @@ export default function Settings() {
             <Button
               color="error"
               variant="contained"
-              onClick={() => setDeleteDialogOpen(true)}
+              onClick={() => {
+                setDangerError("");
+                setDeleteDialogOpen(true);
+              }}
               sx={{ width: { xs: "100%", sm: "auto" } }}
             >
               Delete Account
@@ -898,6 +926,11 @@ export default function Settings() {
             This action is irreversible and will delete your profile, locations,
             subscriptions, calendar providers, and related account data.
           </DialogContentText>
+          {!!dangerError && (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {dangerError}
+            </Alert>
+          )}
           <TextField
             autoFocus
             fullWidth

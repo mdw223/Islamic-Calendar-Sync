@@ -10,6 +10,7 @@ import {
 import { Mail } from "lucide-react";
 import InfoPageLayout from "../common/InfoPageLayout";
 import APIClient from "../../../util/ApiClient";
+import { useErrorFeedback } from "../../../contexts/ErrorFeedback";
 
 const initialForm = {
   name: "",
@@ -21,7 +22,7 @@ const initialForm = {
 export default function Contact() {
   const [form, setForm] = useState(initialForm);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useErrorFeedback();
   const [success, setSuccess] = useState("");
 
   const handleFieldChange = (field) => (event) => {
@@ -61,6 +62,7 @@ export default function Contact() {
       title="Contact Us"
       subtitle="Need help, have feedback, or want to report an issue? Send us a message and we will get back to you."
       footerNote="To reduce spam and abuse, submissions are limited to one per day per email."
+      hasError={!!error}
     >
       <Typography variant="body2" color="text.secondary">
         Required fields: name, email, and message. Subject is optional.
