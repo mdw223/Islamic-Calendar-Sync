@@ -291,4 +291,146 @@ describe("Google identity and one sign-in method", () => {
       authprovidertypeid: AuthProviderTypeId.GOOGLE,
     });
   });
+
+  test("links a different verified Google address onto the email user without changing the app email", async () => {
+    getUserByGoogleSubject.mockResolvedValue(null);
+    getUserByEmail.mockResolvedValue(null);
+    findById
+      .mockResolvedValueOnce({
+        userId: 7,
+        email: "app@example.com",
+        googleSubject: null,
+        authProviderTypeId: AuthProviderTypeId.EMAIL,
+      })
+      .mockResolvedValueOnce({
+        userId: 7,
+        email: "app@example.com",
+        googleSubject: "google-sub-new",
+        authProviderTypeId: AuthProviderTypeId.GOOGLE,
+      });
+
+    const user = await findOrCreateUserFromGoogleProfile(
+      googleProfile({ id: "google-sub-new", email: "other@gmail.com" }),
+      undefined,
+      { linkUserId: 7 },
+    );
+
+    expect(updateUser).toHaveBeenCalledWith(7, {
+      googlesubject: "google-sub-new",
+      authprovidertypeid: AuthProviderTypeId.GOOGLE,
+    });
+    expect(updateUser.mock.calls[0][1]).not.toHaveProperty("email");
+    expect(createUser).not.toHaveBeenCalled();
+    expect(user.email).toBe("app@example.com");
+  });
+
+  test("links the same verified Google address onto the email user", async () => {
+    getUserByGoogleSubject.mockResolvedValue(null);
+    getUserByEmail.mockResolvedValue({
+      userId: 7,
+      email: "app@example.com",
+      googleSubject: null,
+    });
+    findById
+      .mockResolvedValueOnce({
+        userId: 7,
+        email: "app@example.com",
+        googleSubject: null,
+        authProviderTypeId: AuthProviderTypeId.EMAIL,
+      })
+      .mockResolvedValueOnce({
+        userId: 7,
+        email: "app@example.com",
+        googleSubject: "google-sub-1",
+      });
+
+    const user = await findOrCreateUserFromGoogleProfile(
+      googleProfile({ email: "app@example.com" }),
+      undefined,
+      { linkUserId: 7 },
+    );
+
+    expect(createUser).not.toHaveBeenCalled();
+    expect(user.email).toBe("app@example.com");
+    expect(updateUser).toHaveBeenCalledWith(7, {
+      googlesubject: "google-sub-1",
+      authprovidertypeid: AuthProviderTypeId.GOOGLE,
+    });
+  });
+
+  test("replaces an existing Google subject when the link cookie targets that user", async () => {
+    getUserByGoogleSubject.mockResolvedValue(null);
+    getUserByEmail.mockResolvedValue(null);
+    findById
+      .mockResolvedValueOnce({
+        userId: 7,
+        email: "new@example.com",
+        googleSubject: "google-sub-old",
+        authProviderTypeId: AuthProviderTypeId.GOOGLE,
+      })
+      .mockResolvedValueOnce({
+        userId: 7,
+        email: "new@example.com",
+        googleSubject: "google-sub-new",
+      });
+
+    await findOrCreateUserFromGoogleProfile(
+      googleProfile({ id: "google-sub-new", email: "other@gmail.com" }),
+      undefined,
+      { linkUserId: 7 },
+    );
+
+    expect(updateUser).toHaveBeenCalledWith(7, {
+      googlesubject: "google-sub-new",
+      authprovidertypeid: AuthProviderTypeId.GOOGLE,
+    });
+    expect(createUser).not.toHaveBeenCalled();
+  });
+
+  test("rejects a link when the Google subject belongs to someone else", async () => {
+    findById.mockResolvedValue({
+      userId: 7,
+      email: "app@example.com",
+      googleSubject: null,
+    });
+    getUserByGoogleSubject.mockResolvedValue({
+      userId: 8,
+      email: "other@gmail.com",
+      googleSubject: "google-sub-new",
+    });
+
+    await expect(
+      findOrCreateUserFromGoogleProfile(
+        googleProfile({ id: "google-sub-new", email: "other@gmail.com" }),
+        undefined,
+        { linkUserId: 7 },
+      ),
+    ).rejects.toMatchObject({ googleLinkCode: "conflict" });
+    expect(updateUser).not.toHaveBeenCalled();
+    expect(createUser).not.toHaveBeenCalled();
+  });
+
+  test("rejects a link when the Google address belongs to someone else", async () => {
+    findById.mockResolvedValue({
+      userId: 7,
+      email: "app@example.com",
+      googleSubject: null,
+    });
+    getUserByGoogleSubject.mockResolvedValue(null);
+    getUserByEmail.mockResolvedValue({
+      userId: 9,
+      email: "other@gmail.com",
+      googleSubject: null,
+    });
+
+    await expect(
+      findOrCreateUserFromGoogleProfile(
+        googleProfile({ id: "google-sub-new", email: "other@gmail.com" }),
+        undefined,
+        { linkUserId: 7 },
+      ),
+    ).rejects.toMatchObject({ googleLinkCode: "conflict" });
+    expect(updateUser).not.toHaveBeenCalled();
+    expect(createUser).not.toHaveBeenCalled();
+  });
 });

@@ -29,15 +29,16 @@ This document describes how Google OAuth2 is integrated with Passport.js and how
   4. Redirects to `{APP_BASE_URL}`.
 
 - **Routes**:
-  - `GET /auth/google/login` — starts the flow (redirects to Google).
-  - `GET /auth/google/redirect` — OAuth callback; issues JWT cookie and redirects to frontend.
+  - `GET /auth/google/login` — starts the flow (redirects to Google) and clears any `google_link` cookie first.
+  - `GET /auth/google/link` — attaches the Google account the person picks to an existing user. A signed-in Email user can start it from Settings. Email-change confirmation can also set a short-lived `google_link` cookie and send the browser here. The Google address can differ from the app email.
+  - `GET /auth/google/redirect` — OAuth callback; issues JWT cookie and redirects to frontend. A link attempt redirects to Settings with `googleLink=connected`, `conflict`, or `failed`.
 
 ### User persistence
 
-- **findOrCreateUserFromGoogleProfile** (`api/src/Passport.js`): looks up returning users by Google OpenID `sub` stored in `User.GoogleSubject`. Email is used only to bind a row that has no `GoogleSubject` yet, and only when Google marks that email verified. A row already bound to a different subject is rejected.
+- **findOrCreateUserFromGoogleProfile** (`api/src/Passport.js`): looks up returning users by Google OpenID `sub` stored in `User.GoogleSubject`. Email is used only to bind a row that has no `GoogleSubject` yet, and only when Google marks that email verified. A row already bound to a different subject is rejected. A `google_link` cookie is the exception: it binds that verified Google account onto the named user even when the addresses differ, and it can replace that user's subject. It still rejects a subject or address that belongs to someone else, and it does not create a user or change `User.Email`.
 - Google login does not overwrite `User.Email`. The stored app email can differ from the current Google profile email.
 - **UserDOA** handles user lookup/create/update.
-- Each account has one sign-in method. A Google-bound account (`GoogleSubject` set) cannot use magic-link login. After a confirmed email change, Google is disconnected (`GoogleSubject` cleared, `AuthProviderTypeId` set to Email) and the user signs in again with the new Google Account or with a magic link.
+- Each account has one sign-in method. A Google-bound account (`GoogleSubject` set) cannot use magic-link login. Confirming an email change on a Google-linked account asks the user to sign in with Google or switch to email. Choosing Google keeps the current subject, then Google sign-in can bind the same or a different Google account without replacing the new app email. Choosing email clears `GoogleSubject` and sets `AuthProviderTypeId` to Email. An Email-mode account can switch to Google later from Settings.
 
 ---
 
@@ -70,7 +71,7 @@ APP_BASE_URL=http://localhost:5000
 ## End-to-end flow
 
 1. User clicks “Login with Google” → browser goes to `GET /auth/google/login`.
-2. Backend redirects to Google with `scope` (profile, email, calendar), `accessType: "offline"`, `prompt: "consent"`.
+2. Backend redirects to Google with `scope` (profile, email), `accessType: "offline"`, `prompt: "consent"`.
 3. User signs in and consents → Google redirects to `GET /auth/google/redirect?code=...`.
 4. Passport exchanges the code for access and refresh tokens.
 5. Verify callback: `findOrCreateUserFromGoogleProfile`; user and provider are attached to `req`.

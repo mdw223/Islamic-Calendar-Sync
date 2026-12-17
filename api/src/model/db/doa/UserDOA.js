@@ -230,10 +230,12 @@ export default class UserDOA {
 
   /**
    * Apply a pending email change if it is still valid and unused.
+   * Google is disconnected only when disconnectGoogle is true.
    * @param {number} userId
+   * @param {{ disconnectGoogle?: boolean }} [options]
    * @returns {Promise<{ ok: true, user: ReturnType<User.fromRow> } | { ok: false, reason: "invalid" | "taken" }>}
    */
-  static async confirmEmailChange(userId) {
+  static async confirmEmailChange(userId, { disconnectGoogle = false } = {}) {
     const connection = await getConnection();
     try {
       await connection.query("BEGIN");
@@ -271,6 +273,7 @@ export default class UserDOA {
       const googleLinked =
         Boolean(row?.googlesubject) ||
         Number(row?.authprovidertypeid) === AuthProviderTypeId.GOOGLE;
+      const shouldDisconnect = Boolean(disconnectGoogle) && googleLinked;
 
       await connection.query(
         `UPDATE "User"
@@ -278,14 +281,14 @@ export default class UserDOA {
              pendingemail = NULL,
              emailchangetokenhash = NULL,
              emailchangeexpiresat = NULL,
-             googlesubject = NULL,
+             googlesubject = CASE WHEN $2 THEN NULL ELSE googlesubject END,
              authprovidertypeid = CASE
                WHEN $2 THEN $3
                ELSE authprovidertypeid
              END,
              updatedat = NOW()
          WHERE userid = $1`,
-        [userId, googleLinked, AuthProviderTypeId.EMAIL],
+        [userId, shouldDisconnect, AuthProviderTypeId.EMAIL],
       );
 
       await connection.query("COMMIT");

@@ -7,6 +7,7 @@ import { Logout } from "./users/LoginUser.js";
 import Auth from "../middleware/AuthMiddleware.js";
 import {
 	googleLogin,
+	googleLink,
 	googleRedirect,
 	// microsoftLogin,
 	// microsoftRedirect,
@@ -83,6 +84,7 @@ router.post("/users/logout", Auth(AuthUser.VALID_USER), Logout);
 router.get("/users/:userId", Auth([AuthUser.SAME_USER, AuthUser.ADMIN]), GetUserById);
 // Can do Auth([AuthUser.SAME_USER | AuthUser.SUBSCRIBED_USER, AuthUser.ADMIN]) for ex
 router.get("/auth/google/login", googleSession, googleLogin);
+router.get("/auth/google/link", googleSession, googleLink);
 router.get("/auth/google/redirect", googleSession, ...googleRedirect);
 // router.get("/auth/microsoft/login", microsoftLogin);
 // router.get("/auth/microsoft/redirect", ...microsoftRedirect);

@@ -39,11 +39,28 @@ import { validateUserEmail } from "../../../models/User";
 const EMAIL_CHANGE_MESSAGES = {
   confirmed: "Your email has been updated.",
   "confirmed-google":
-    "Your email has been updated. Google sign-in was disconnected. Sign in again with the new Google Account, or use a magic link to the new address.",
+    "Your email has been updated. Google sign-in was disconnected. Sign in with a magic link if you need to, then use Switch to Google. The Google account can use a different address.",
   expired: "That email confirmation link has expired. Request the change again from Settings.",
   taken: "That email is already in use, so the change was not applied.",
   invalid: "That email confirmation link is invalid or has already been used.",
 };
+
+const GOOGLE_LINK_MESSAGES = {
+  connected:
+    "You now sign in with Google. This account keeps its current email address.",
+  conflict:
+    "That Google account already belongs to another Islamic Calendar Sync account.",
+  failed:
+    "Google sign-in could not be connected. If this account signs in with email, use Switch to Google to try again.",
+};
+
+function isSuccessNotice(notice) {
+  return (
+    notice === EMAIL_CHANGE_MESSAGES.confirmed ||
+    notice === EMAIL_CHANGE_MESSAGES["confirmed-google"] ||
+    notice === GOOGLE_LINK_MESSAGES.connected
+  );
+}
 
 const LANGUAGE_OPTIONS = ["en", "ar", "ur", "fr", "tr", "id"];
 const SECTION_SCROLL_MARGIN = "160px";
@@ -176,21 +193,38 @@ export default function Settings() {
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const emailChange = params.get("emailChange");
-    if (!emailChange) return;
+    const googleLink = params.get("googleLink");
+    if (!emailChange && !googleLink) return;
 
-    const notice = EMAIL_CHANGE_MESSAGES[emailChange];
-    if (notice) {
-      setEmailChangeNotice(notice);
-      if (emailChange !== "confirmed" && emailChange !== "confirmed-google") {
-        notifyError(notice);
+    if (emailChange) {
+      const notice = EMAIL_CHANGE_MESSAGES[emailChange];
+      if (notice) {
+        setEmailChangeNotice(notice);
+        if (!isSuccessNotice(notice)) {
+          notifyError(notice);
+        }
       }
+
+      if (emailChange === "confirmed" || emailChange === "confirmed-google") {
+        refreshUser().catch(() => {});
+      }
+      params.delete("emailChange");
     }
 
-    if (emailChange === "confirmed" || emailChange === "confirmed-google") {
-      refreshUser().catch(() => {});
+    if (googleLink) {
+      const notice = GOOGLE_LINK_MESSAGES[googleLink];
+      if (notice) {
+        setEmailChangeNotice(notice);
+        if (!isSuccessNotice(notice)) {
+          notifyError(notice);
+        }
+      }
+      if (googleLink === "connected") {
+        refreshUser().catch(() => {});
+      }
+      params.delete("googleLink");
     }
 
-    params.delete("emailChange");
     const nextSearch = params.toString();
     navigate(
       {
@@ -435,10 +469,10 @@ export default function Settings() {
     }
   }
 
-  const emailChangeIsError =
-    !!emailChangeNotice &&
-    emailChangeNotice !== EMAIL_CHANGE_MESSAGES.confirmed &&
-    emailChangeNotice !== EMAIL_CHANGE_MESSAGES["confirmed-google"];
+  const isEmailAuth =
+    isLoggedIn &&
+    (user?.authProviderTypeId === 4 || user?.authProviderName === "Email");
+  const emailChangeIsError = !!emailChangeNotice && !isSuccessNotice(emailChangeNotice);
 
   return (
     <Box
@@ -528,12 +562,7 @@ export default function Settings() {
           {!!profileError && <Alert severity="error">{profileError}</Alert>}
           {emailChangeNotice && (
             <Alert
-              severity={
-                emailChangeNotice === EMAIL_CHANGE_MESSAGES.confirmed ||
-                emailChangeNotice === EMAIL_CHANGE_MESSAGES["confirmed-google"]
-                  ? "success"
-                  : "info"
-              }
+              severity={isSuccessNotice(emailChangeNotice) ? "success" : "info"}
               onClose={() => setEmailChangeNotice("")}
             >
               {emailChangeNotice}
@@ -548,9 +577,9 @@ export default function Settings() {
               {(user?.authProviderTypeId === 1 || user?.authProviderName === "Google") && (
                 <>
                   {" "}
-                  Confirming this change disconnects Google. After that, sign in
-                  again with the new Google Account, or use a magic link to the
-                  new address.
+                  When you confirm, you can sign in with Google or switch to
+                  email sign-in. Google can use a different address. Choosing
+                  email sign-in disconnects Google.
                 </>
               )}
             </Alert>
@@ -615,6 +644,23 @@ export default function Settings() {
             fullWidth
             InputProps={{ readOnly: true }}
           />
+          {isEmailAuth && (
+            <Box>
+              <Button
+                variant="outlined"
+                onClick={() => {
+                  window.location.href = APIClient.getGoogleLinkUrl();
+                }}
+                sx={{ width: { xs: "100%", sm: "auto" } }}
+              >
+                Switch to Google
+              </Button>
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                You can sign in with a Google account that uses a different
+                address. Your Islamic Calendar Sync email stays the same.
+              </Typography>
+            </Box>
+          )}
           <TextField
             label="Generated Years"
             value={
