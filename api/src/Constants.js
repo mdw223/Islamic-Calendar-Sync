@@ -42,4 +42,6 @@ export const SubscriptionDefinitionId = Object.freeze({
   INCLUDE_USER_CREATED_EVENTS: "include_user_created_events",
 });
 
-export const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Dots are excluded from the domain labels so they cannot also be consumed by
+// the previous quantifier. [^\s@]+\.[^\s@]+ backtracks on strings like "!@!.!.!.".
+export const emailRegex = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;

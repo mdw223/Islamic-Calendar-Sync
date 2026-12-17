@@ -205,6 +205,6 @@ export const userFromApiResponse = (response) => {
 };
 
 export const validateUserEmail = (email) => {
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const emailRegex = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
   return emailRegex.test(email);
 };
