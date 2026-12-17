@@ -10,6 +10,8 @@ const REDACT_KEYS = new Set([
   "refreshtoken",
   "emailChangeTokenHash",
   "emailchangetokenhash",
+  "googleSubject",
+  "googlesubject",
 ]);
 
 /**

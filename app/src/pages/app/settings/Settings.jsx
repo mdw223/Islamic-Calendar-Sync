@@ -33,6 +33,8 @@ import { validateUserEmail } from "../../../models/User";
 
 const EMAIL_CHANGE_MESSAGES = {
   confirmed: "Your email has been updated.",
+  "confirmed-google":
+    "Your email has been updated. Google sign-in was disconnected. Sign in again with the new Google Account, or use a magic link to the new address.",
   expired: "That email confirmation link has expired. Request the change again from Settings.",
   taken: "That email is already in use, so the change was not applied.",
   invalid: "That email confirmation link is invalid or has already been used.",
@@ -170,12 +172,12 @@ export default function Settings() {
     const notice = EMAIL_CHANGE_MESSAGES[emailChange];
     if (notice) {
       setEmailChangeNotice(notice);
-      if (emailChange !== "confirmed") {
+      if (emailChange !== "confirmed" && emailChange !== "confirmed-google") {
         setError(notice);
       }
     }
 
-    if (emailChange === "confirmed") {
+    if (emailChange === "confirmed" || emailChange === "confirmed-google") {
       refreshUser().catch(() => {});
     }
 
@@ -503,7 +505,12 @@ export default function Settings() {
         <Stack spacing={2}>
           {emailChangeNotice && (
             <Alert
-              severity={emailChangeNotice === EMAIL_CHANGE_MESSAGES.confirmed ? "success" : "info"}
+              severity={
+                emailChangeNotice === EMAIL_CHANGE_MESSAGES.confirmed ||
+                emailChangeNotice === EMAIL_CHANGE_MESSAGES["confirmed-google"]
+                  ? "success"
+                  : "info"
+              }
               onClose={() => setEmailChangeNotice("")}
             >
               {emailChangeNotice}
@@ -515,6 +522,14 @@ export default function Settings() {
               also sent to your current email. Your login email stays {user.email}{" "}
               until the new address is confirmed. Save profile with your current
               email to cancel the pending change.
+              {(user?.authProviderTypeId === 1 || user?.authProviderName === "Google") && (
+                <>
+                  {" "}
+                  Confirming this change disconnects Google. After that, sign in
+                  again with the new Google Account, or use a magic link to the
+                  new address.
+                </>
+              )}
             </Alert>
           )}
           {isLoggedIn && (

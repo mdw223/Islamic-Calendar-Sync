@@ -1,6 +1,16 @@
 import UserDOA from "../../model/db/doa/UserDOA.js";
 import { appConfig } from "../../Config.js";
 import { hashEmailChangeToken } from "../../util/EmailChangeToken.js";
+import { AuthProviderTypeId } from "../../Constants.js";
+
+// OR covers both Google states that email-change confirm must disconnect:
+// a bound account (GoogleSubject set) and a legacy Google account whose
+// subject is still empty until the next Google login. AND would miss that
+// unbound Google row, leave AuthProviderTypeId as Google, and skip the
+// disconnect notice after the app email changes.
+function wasGoogleLinked(user) {
+  return Boolean(user?.googleSubject) || Number(user?.authProviderTypeId) === AuthProviderTypeId.GOOGLE;
+}
 
 function settingsRedirect(result) {
   const frontendBase = appConfig.BASE_URL || "";
@@ -195,6 +205,7 @@ export async function emailChangeConfirmPost(req, res) {
       return res.redirect(settingsRedirect("expired"));
     }
 
+    const googleDisconnected = wasGoogleLinked(user);
     const result = await UserDOA.confirmEmailChange(user.userId);
     if (!result.ok) {
       if (result.reason === "taken") {
@@ -204,7 +215,7 @@ export async function emailChangeConfirmPost(req, res) {
       return res.redirect(settingsRedirect("invalid"));
     }
 
-    return res.redirect(settingsRedirect("confirmed"));
+    return res.redirect(settingsRedirect(googleDisconnected ? "confirmed-google" : "confirmed"));
   } catch {
     return res.redirect(settingsRedirect("invalid"));
   }

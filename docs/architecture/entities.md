@@ -15,6 +15,7 @@ The current active model is event-focused (not prayer-time focused).
 - Authenticated account profile
 - Owns events, preferences, locations, subscription URLs, and logs
 - Stores one pending email change on `PendingEmail`, `EmailChangeTokenHash`, and `EmailChangeExpiresAt` until the new mailbox confirms
+- Stores the Google OpenID subject in `GoogleSubject` when the account’s sign-in method is Google
 
 ### Event
 
@@ -112,8 +113,8 @@ Can login via email or OAuth, configure settings, generate personal Islamic cale
 Users contain an event configuration such as the range of dates to add Islamic calendar events. Users can specify start and end dates for the range they want to add holidays in their calendar provider.
 Users contain language settings on the user record. Location/timezone settings are now stored in `UserLocation` records (up to 3 saved locations per user) and selected per feature flow.
 Users contain a prayer configuration for specifying the range for which to generate prayer times, method of Asr calculation, method of prayer time calculation (Hanafi), and other configuration options.
-Users contain authentication provider information (`AuthProviderTypeId`) to specify which authentication method the user account uses (Google, Microsoft, Apple, or Email). OAuth credentials (access tokens, refresh tokens, expiry, scopes) are stored directly on the User for authentication purposes.
-A requested email change is stored on the same User row until confirmation. `Email` remains the login identity, `PendingEmail` holds the unconfirmed address, `EmailChangeTokenHash` stores a SHA-256 hash of the confirmation token, and `EmailChangeExpiresAt` is the confirmation deadline.
+Users contain authentication provider information (`AuthProviderTypeId`) to specify which authentication method the user account uses (Google, Microsoft, Apple, or Email). Each account has one active sign-in method. Google login identity is `GoogleSubject` (the OpenID `sub`). `Email` is the contact and magic-link address. OAuth credentials (access tokens, refresh tokens, expiry, scopes) are stored directly on the User for authentication purposes.
+A requested email change is stored on the same User row until confirmation. `Email` remains unchanged until the new mailbox confirms, `PendingEmail` holds the unconfirmed address, `EmailChangeTokenHash` stores a SHA-256 hash of the confirmation token, and `EmailChangeExpiresAt` is the confirmation deadline. Confirming an email change on a Google-linked account clears `GoogleSubject` and sets the method to Email until the next successful Google login or magic-link login. `Email` and `PendingEmail` are stored lowercase and trimmed.
 
 ### AuthProviderType
 

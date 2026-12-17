@@ -1,5 +1,13 @@
 import { getConnection, query } from "../../db/DBConnection.js";
 import { User } from "../../models/User.js";
+import { AuthProviderTypeId } from "../../../Constants.js";
+import { normalizeEmail } from "../../../util/Normalize.js";
+
+function normalizedEmailOrNull(value) {
+  if (value == null) return null;
+  const normalized = normalizeEmail(value);
+  return normalized || null;
+}
 
 /**
  * Data access layer for the USER table.
@@ -14,7 +22,21 @@ export default class UserDOA {
   static async getUserByEmail(email) {
     const result = await query(
       `SELECT * FROM "User" WHERE email = $1`,
-      [email],
+      [normalizedEmailOrNull(email)],
+    );
+    const row = result.rows[0];
+    return row ? User.fromRow(row) : null;
+  }
+
+  /**
+   * Get user by Google OpenID subject.
+   * @param {string} googleSubject
+   * @returns {Promise<ReturnType<User.fromRow>|null>}
+   */
+  static async getUserByGoogleSubject(googleSubject) {
+    const result = await query(
+      `SELECT * FROM "User" WHERE googlesubject = $1`,
+      [googleSubject],
     );
     const row = result.rows[0];
     return row ? User.fromRow(row) : null;
@@ -48,15 +70,15 @@ export default class UserDOA {
   /**
    * Create a new user with minimal fields (Email, Name).
    * Defaults to Email auth provider type.
-   * @param {{ email: string, name: string, authProviderTypeId?: number }} userData
+   * @param {{ email: string, name: string, authProviderTypeId?: number, googleSubject?: string|null }} userData
    * @returns {Promise<ReturnType<User.fromRow>>}
    */
-  static async createUser({ email, name, authProviderTypeId = 4 }) {
+  static async createUser({ email, name, authProviderTypeId = 4, googleSubject = null }) {
     const result = await query(
-      `INSERT INTO "User" (email, name, authprovidertypeid, createdat, updatedat)
-       VALUES ($1, $2, $3, NOW(), NOW())
+      `INSERT INTO "User" (email, name, authprovidertypeid, googlesubject, createdat, updatedat)
+       VALUES ($1, $2, $3, $4, NOW(), NOW())
        RETURNING *`,
-      [email, name, authProviderTypeId],
+      [normalizedEmailOrNull(email), name, authProviderTypeId, googleSubject],
     );
     return User.fromRow(result.rows[0]);
   }
@@ -73,11 +95,19 @@ export default class UserDOA {
       return this.findById(userId);
     }
 
+    const normalizedFields = { ...fields };
+    if ("email" in normalizedFields) {
+      normalizedFields.email = normalizedEmailOrNull(normalizedFields.email);
+    }
+    if ("pendingemail" in normalizedFields) {
+      normalizedFields.pendingemail = normalizedEmailOrNull(normalizedFields.pendingemail);
+    }
+
     const setClauses = keys.map(
       (key, index) => `${key} = $${index + 2}`,
     );
 
-    const values = keys.map((k) => fields[k]);
+    const values = keys.map((k) => normalizedFields[k]);
 
     await query(
       `UPDATE "User"
@@ -154,7 +184,7 @@ export default class UserDOA {
   static async findUserByPendingEmail(pendingEmail) {
     const result = await query(
       `SELECT * FROM "User" WHERE pendingemail = $1`,
-      [pendingEmail],
+      [normalizedEmailOrNull(pendingEmail)],
     );
     const row = result.rows[0];
     return row ? User.fromRow(row) : null;
@@ -176,7 +206,7 @@ export default class UserDOA {
            emailchangeexpiresat = $4,
            updatedat = NOW()
        WHERE userid = $1`,
-      [userId, pendingEmail, tokenHash, expiresAt],
+      [userId, normalizedEmailOrNull(pendingEmail), tokenHash, expiresAt],
     );
     return this.findById(userId);
   }
@@ -209,14 +239,14 @@ export default class UserDOA {
       await connection.query("BEGIN");
 
       const current = await connection.query(
-        `SELECT pendingemail, emailchangeexpiresat
+        `SELECT pendingemail, emailchangeexpiresat, googlesubject, authprovidertypeid
          FROM "User"
          WHERE userid = $1
          FOR UPDATE`,
         [userId],
       );
       const row = current.rows[0];
-      const pendingEmail = row?.pendingemail ?? null;
+      const pendingEmail = normalizedEmailOrNull(row?.pendingemail);
       const expiresAt = row?.emailchangeexpiresat
         ? new Date(row.emailchangeexpiresat)
         : null;
@@ -238,15 +268,24 @@ export default class UserDOA {
         return { ok: false, reason: "taken" };
       }
 
+      const googleLinked =
+        Boolean(row?.googlesubject) ||
+        Number(row?.authprovidertypeid) === AuthProviderTypeId.GOOGLE;
+
       await connection.query(
         `UPDATE "User"
          SET email = pendingemail,
              pendingemail = NULL,
              emailchangetokenhash = NULL,
              emailchangeexpiresat = NULL,
+             googlesubject = NULL,
+             authprovidertypeid = CASE
+               WHEN $2 THEN $3
+               ELSE authprovidertypeid
+             END,
              updatedat = NOW()
          WHERE userid = $1`,
-        [userId],
+        [userId, googleLinked, AuthProviderTypeId.EMAIL],
       );
 
       await connection.query("COMMIT");

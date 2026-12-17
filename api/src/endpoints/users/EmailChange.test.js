@@ -81,6 +81,31 @@ describe("EmailChange", () => {
     );
   });
 
+  test("confirm disconnects Google and tells Settings to require a new sign-in", async () => {
+    const token = "google-token";
+    findUserByEmailChangeTokenHash.mockResolvedValue({
+      userId: 7,
+      pendingEmail: "new@gmail.com",
+      emailChangeExpiresAt: new Date(Date.now() + 60_000),
+      googleSubject: "google-sub-1",
+      authProviderTypeId: 1,
+    });
+    confirmEmailChange.mockResolvedValue({
+      ok: true,
+      user: { userId: 7, email: "new@gmail.com", googleSubject: null },
+    });
+
+    const req = { body: { token } };
+    const res = makeRes();
+
+    await emailChangeConfirmPost(req, res);
+
+    expect(confirmEmailChange).toHaveBeenCalledWith(7);
+    expect(res.redirect).toHaveBeenCalledWith(
+      expect.stringContaining("/settings?emailChange=confirmed-google"),
+    );
+  });
+
   test("confirm rejects an expired token", async () => {
     findUserByEmailChangeTokenHash.mockResolvedValue({
       userId: 7,

@@ -31,6 +31,7 @@ export class User {
     this.isExpired = null;
     this.pendingEmail = null;
     this.emailChangeExpiresAt = null;
+    this.googleSubject = null;
   }
 
   /**
@@ -67,6 +68,7 @@ export class User {
     user.isExpired = row.isexpired ?? true;
     user.pendingEmail = row.pendingemail ?? null;
     user.emailChangeExpiresAt = row.emailchangeexpiresat ?? null;
+    user.googleSubject = row.googlesubject ?? null;
     return user;
   }
 

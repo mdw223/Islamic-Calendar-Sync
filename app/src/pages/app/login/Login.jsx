@@ -51,7 +51,10 @@ const LoginPage = () => {
       await APIClient.requestMagicLink(email);
       setStep("sent");
     } catch (err) {
-      setError(err.message || "Failed to send magic link");
+      setError(
+        err.message ||
+          "Failed to send magic link. If this account uses Google, continue with Google.",
+      );
     } finally {
       setIsLoading(false);
     }

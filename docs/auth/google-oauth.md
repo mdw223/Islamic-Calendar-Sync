@@ -34,8 +34,10 @@ This document describes how Google OAuth2 is integrated with Passport.js and how
 
 ### User persistence
 
-- **findOrCreateUserFromGoogleProfile** (`api/src/Passport.js`): finds or creates user by email and updates last login metadata.
+- **findOrCreateUserFromGoogleProfile** (`api/src/Passport.js`): looks up returning users by Google OpenID `sub` stored in `User.GoogleSubject`. Email is used only to bind a row that has no `GoogleSubject` yet, and only when Google marks that email verified. A row already bound to a different subject is rejected.
+- Google login does not overwrite `User.Email`. The stored app email can differ from the current Google profile email.
 - **UserDOA** handles user lookup/create/update.
+- Each account has one sign-in method. A Google-bound account (`GoogleSubject` set) cannot use magic-link login. After a confirmed email change, Google is disconnected (`GoogleSubject` cleared, `AuthProviderTypeId` set to Email) and the user signs in again with the new Google Account or with a magic link.
 
 ---
 
