@@ -37,6 +37,14 @@ export default class APIClient {
   }
 
   /**
+   * Attach a Google account to the signed-in Email user.
+   * The app email is left unchanged.
+   */
+  static getGoogleLinkUrl() {
+    return `${HTTPClient.baseURL}/auth/google/link`;
+  }
+
+  /**
    * Request a magic-link email for login.
    * @param {string} email - User's email address
    */

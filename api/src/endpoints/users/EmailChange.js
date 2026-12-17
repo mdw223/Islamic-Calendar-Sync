@@ -2,12 +2,12 @@ import UserDOA from "../../model/db/doa/UserDOA.js";
 import { appConfig } from "../../Config.js";
 import { hashEmailChangeToken } from "../../util/EmailChangeToken.js";
 import { AuthProviderTypeId } from "../../Constants.js";
+import { setGoogleLinkCookie } from "../../util/GoogleLinkCookie.js";
 
-// OR covers both Google states that email-change confirm must disconnect:
+// OR covers both Google states the confirm page must ask about:
 // a bound account (GoogleSubject set) and a legacy Google account whose
-// subject is still empty until the next Google login. AND would miss that
-// unbound Google row, leave AuthProviderTypeId as Google, and skip the
-// disconnect notice after the app email changes.
+// subject is still empty. AND would miss that unbound Google row and
+// hide the choice to stay with Google or switch to email sign-in.
 function wasGoogleLinked(user) {
   return Boolean(user?.googleSubject) || Number(user?.authProviderTypeId) === AuthProviderTypeId.GOOGLE;
 }
@@ -26,17 +26,51 @@ function escapeHtml(value) {
     .replace(/'/g, "&#39;");
 }
 
+function confirmForms(safeToken, googleLinked) {
+  if (!googleLinked) {
+    return `
+    <form action="/api/auth/email-change/confirm" method="POST">
+      <input type="hidden" name="token" value="${safeToken}">
+      <button type="submit">Confirm email change</button>
+    </form>`;
+  }
+
+  return `
+    <form action="/api/auth/email-change/confirm" method="POST">
+      <input type="hidden" name="token" value="${safeToken}">
+      <input type="hidden" name="mode" value="google">
+      <button class="google" type="submit"><span class="google-mark" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="18" height="18"><path fill="#FFC107" d="M43.611,20.083H42V20H24v8h11.303c-1.649,4.657-6.08,8-11.303,8c-6.627,0-12-5.373-12-12c0-6.627,5.373-12,12-12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C12.955,4,4,12.955,4,24c0,11.045,8.955,20,20,20c11.045,0,20-8.955,20-20C44,22.659,43.862,21.35,43.611,20.083z"/><path fill="#FF3D00" d="M6.306,14.691l6.571,4.819C14.655,15.108,18.961,12,24,12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C16.318,4,9.656,8.337,6.306,14.691z"/><path fill="#4CAF50" d="M24,44c5.166,0,9.86-1.977,13.409-5.192l-6.19-5.238C29.211,35.091,26.715,36,24,36c-5.202,0-9.619-3.317-11.283-7.946l-6.522,5.025C9.505,39.556,16.227,44,24,44z"/><path fill="#1976D2" d="M43.611,20.083H42V20H24v8h11.303c-0.792,2.237-2.231,4.166-4.087,5.571c0.001-0.001,0.002-0.001,0.003-0.002l6.19,5.238C36.971,39.205,44,34,44,24C44,22.659,43.862,21.35,43.611,20.083z"/></svg></span>Confirm and sign in with Google</button>
+    </form>
+    <form action="/api/auth/email-change/confirm" method="POST">
+      <input type="hidden" name="token" value="${safeToken}">
+      <input type="hidden" name="mode" value="email">
+      <button class="secondary" type="submit">Confirm and use email sign-in</button>
+    </form>`;
+}
+
 /**
  * GET /auth/email-change/verify
  * Show a confirmation page so bots cannot auto-consume the email-change token.
+ * A Google-linked account is asked to stay with Google or switch to email.
  */
-export function emailChangeVerifyGet(req, res) {
+export async function emailChangeVerifyGet(req, res) {
   const token = req.query.token;
-  if (!token) {
+  if (!token || typeof token !== "string") {
     return res.redirect(settingsRedirect("invalid"));
   }
 
+  let googleLinked = false;
+  try {
+    const user = await UserDOA.findUserByEmailChangeTokenHash(hashEmailChangeToken(token));
+    googleLinked = wasGoogleLinked(user);
+  } catch {
+    googleLinked = false;
+  }
+
   const safeToken = escapeHtml(token);
+  const lead = googleLinked
+    ? "This account signs in with Google. Confirm the new email, then choose how to sign in. The Google account can use a different address from your Islamic Calendar Sync email."
+    : "Click the button below to finish changing the email on your Islamic Calendar Sync account.";
   const logoSrc = escapeHtml(`${appConfig.BASE_URL || ""}/ics-logo.png`);
   return res.send(`
 <!DOCTYPE html>
@@ -155,6 +189,31 @@ export function emailChangeVerifyGet(req, res) {
     button:active {
       transform: translateY(0);
     }
+    button.secondary {
+      margin-top: 12px;
+      background: #ffffff;
+      color: #0f172a;
+      border-color: rgba(15, 23, 42, 0.18);
+    }
+    button.secondary:hover {
+      background: #f8fafc;
+      color: #0f172a;
+      border-color: rgba(15, 23, 42, 0.28);
+      box-shadow: none;
+    }
+    button.google {
+      gap: 10px;
+    }
+    .google-mark {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      background: #fff;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
     .security-note {
       margin-top: 20px;
       font-size: 0.8125rem;
@@ -169,11 +228,8 @@ export function emailChangeVerifyGet(req, res) {
     <p class="brand">Islamic Calendar Sync</p>
     <span class="badge">Mailbox confirmation</span>
     <h1>Confirm your <span class="accent">new email</span></h1>
-    <p class="lead">Click the button below to finish changing the email on your Islamic Calendar Sync account.</p>
-    <form action="/api/auth/email-change/confirm" method="POST">
-      <input type="hidden" name="token" value="${safeToken}">
-      <button type="submit">Confirm email change</button>
-    </form>
+    <p class="lead">${lead}</p>
+    ${confirmForms(safeToken, googleLinked)}
     <p class="security-note">This link expires in 60 minutes. If you did not request this change, close this page.</p>
   </div>
 </body>
@@ -184,6 +240,8 @@ export function emailChangeVerifyGet(req, res) {
 /**
  * POST /auth/email-change/confirm
  * Apply the pending email change. Does not issue a login cookie.
+ * mode=google keeps Google connected and starts Google sign-in.
+ * mode=email disconnects Google. Any other mode leaves the sign-in method as it is.
  */
 export async function emailChangeConfirmPost(req, res) {
   try {
@@ -205,8 +263,11 @@ export async function emailChangeConfirmPost(req, res) {
       return res.redirect(settingsRedirect("expired"));
     }
 
-    const googleDisconnected = wasGoogleLinked(user);
-    const result = await UserDOA.confirmEmailChange(user.userId);
+    const mode = req.body?.mode;
+    const googleLinked = wasGoogleLinked(user);
+    const disconnectGoogle = mode === "email" && googleLinked;
+    const continueWithGoogle = mode === "google" && googleLinked;
+    const result = await UserDOA.confirmEmailChange(user.userId, { disconnectGoogle });
     if (!result.ok) {
       if (result.reason === "taken") {
         await UserDOA.clearEmailChangeRequest(user.userId);
@@ -215,7 +276,12 @@ export async function emailChangeConfirmPost(req, res) {
       return res.redirect(settingsRedirect("invalid"));
     }
 
-    return res.redirect(settingsRedirect(googleDisconnected ? "confirmed-google" : "confirmed"));
+    if (continueWithGoogle) {
+      setGoogleLinkCookie(res, user.userId);
+      return res.redirect("/api/auth/google/link");
+    }
+
+    return res.redirect(settingsRedirect(disconnectGoogle ? "confirmed-google" : "confirmed"));
   } catch {
     return res.redirect(settingsRedirect("invalid"));
   }

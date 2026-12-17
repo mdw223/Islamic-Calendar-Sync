@@ -14,6 +14,7 @@ import { Strategy as MagicLinkStrategy } from "passport-magic-link";
 import MagicLinkTokenDOA from "./model/db/doa/MagicLinkTokenDOA.js";
 import { sendMagicLinkEmail } from "./services/SmtpMailer.js";
 import { normalizeEmail } from "./util/Normalize.js";
+import { clearGoogleLinkCookie, readGoogleLinkUserId, setGoogleLinkCookie } from "./util/GoogleLinkCookie.js";
 
 export const GOOGLE_SIGN_IN_REQUIRED_MESSAGE =
   "This account signs in with Google. Use Continue with Google.";
@@ -25,6 +26,14 @@ export function isGoogleBoundUser(user) {
 export function assertMagicLinkAllowed(user) {
   if (isGoogleBoundUser(user)) {
     throw new Error(GOOGLE_SIGN_IN_REQUIRED_MESSAGE);
+  }
+}
+
+export class GoogleLinkError extends Error {
+  constructor(message, googleLinkCode) {
+    super(message);
+    this.name = "GoogleLinkError";
+    this.googleLinkCode = googleLinkCode;
   }
 }
 
@@ -127,8 +136,14 @@ passport.use(
           expires_in: params?.expires_in,
           scope: params?.scope,
         };
-        const user = await findOrCreateUserFromGoogleProfile(profile, idToken);
+        const linkUserId = readGoogleLinkUserId(req);
+        const user = await findOrCreateUserFromGoogleProfile(
+          profile,
+          idToken,
+          linkUserId ? { linkUserId } : undefined,
+        );
         req.googleTokens = tokens;
+        if (linkUserId) req.googleLinkUserId = linkUserId;
         verified(null, user);
       } catch (err) {
         verified(err);
@@ -201,20 +216,75 @@ passport.use(
 //   ),
 // );
 
+const googleAuthScope = ["profile", "email"];
+
+function googleAuthOptions(prompt) {
+  return {
+    scope: googleAuthScope,
+    accessType: "offline",
+    prompt,
+  };
+}
+
 /**
  * GET /auth/google/login
  *
- * Redirect the user to Google for authentication.
+ * Clears a leftover link cookie so this login cannot attach to another account,
+ * then hands the request to Passport. Nothing in this function runs after that.
+ * Passport redirects the browser to Google and ends this request. The verify
+ * callback does not run yet.
+ *
+ * When Google finishes, the browser returns on GET /auth/google/redirect.
+ * That route runs the Google strategy, finds or creates the user, sets the
+ * app JWT cookie, and redirects home.
  */
-export const googleLogin = passport.authenticate("google", {
-  scope: [
-    "profile",
-    "email",
-    "https://www.googleapis.com/auth/calendar",
-  ],
-  accessType: "offline",
-  prompt: "consent",
-});
+export function googleLogin(req, res, next) {
+  clearGoogleLinkCookie(res);
+  return passport.authenticate("google", googleAuthOptions("consent"))(req, res, next);
+}
+
+/**
+ * GET /auth/google/link
+ *
+ * Start Google sign-in in order to attach that Google account to an existing user.
+ * A valid link cookie (set by email-change confirm) may replace an existing subject.
+ * Otherwise the signed-in user must be Email mode, with no GoogleSubject.
+ */
+export async function googleLink(req, res, next) {
+  try {
+    const frontendBase = appConfig.BASE_URL || "";
+    const linkedUserId = readGoogleLinkUserId(req);
+    if (linkedUserId) {
+      const linkedUser = await UserDOA.findById(linkedUserId);
+      if (!linkedUser) {
+        clearGoogleLinkCookie(res);
+        return res.redirect(`${frontendBase}/login`);
+      }
+      setGoogleLinkCookie(res, linkedUser.userId);
+      return passport.authenticate(
+        "google",
+        googleAuthOptions("select_account consent"),
+      )(req, res, next);
+    }
+
+    const user = req.user;
+    const isEmailMode =
+      user &&
+      !isGoogleBoundUser(user) &&
+      Number(user.authProviderTypeId) === AuthProviderTypeId.EMAIL;
+    if (!isEmailMode) {
+      return res.redirect(`${frontendBase}/login`);
+    }
+
+    setGoogleLinkCookie(res, user.userId);
+    return passport.authenticate(
+      "google",
+      googleAuthOptions("select_account consent"),
+    )(req, res, next);
+  } catch (err) {
+    return next(err);
+  }
+}
 
 /**
  * GET /auth/google/redirect
@@ -227,9 +297,13 @@ const googleRedirectHandler = async (req, res) => {
     const user = req.user;
 
     const token = signToken(user);
-    const frontendBase = appConfig.BASE_URL;
+    const frontendBase = appConfig.BASE_URL || "";
     res.cookie(authCookieConfig.NAME, token, authCookieConfig.OPTIONS);
-    res.redirect(`${frontendBase}`);
+    clearGoogleLinkCookie(res);
+    if (req.googleLinkUserId) {
+      return res.redirect(`${frontendBase}/settings?googleLink=connected#profile`);
+    }
+    return res.redirect(`${frontendBase}`);
   } catch (error) {
     defaultLogger.error("Error in Google OAuth redirect handler", {
       requestId: req?.requestId,
@@ -248,11 +322,25 @@ const googleRedirectHandler = async (req, res) => {
 };
 
 export const googleRedirect = [
-  passport.authenticate("google", {
-    failureRedirect: "/login",
-    session: false,
-  }),
-  googleRedirectHandler,
+  (req, res, next) => {
+    passport.authenticate("google", { session: false }, (err, user) => {
+      const linkUserId = readGoogleLinkUserId(req) || req.googleLinkUserId || null;
+      clearGoogleLinkCookie(res);
+      if (linkUserId && (err || !user)) {
+        const code = err?.googleLinkCode || "failed";
+        const frontendBase = appConfig.BASE_URL || "";
+        return res.redirect(
+          `${frontendBase}/settings?googleLink=${encodeURIComponent(code)}#profile`,
+        );
+      }
+      if (err || !user) {
+        return res.redirect("/login");
+      }
+      req.user = user;
+      if (linkUserId) req.googleLinkUserId = linkUserId;
+      return googleRedirectHandler(req, res);
+    })(req, res, next);
+  },
 ];
 
 // export const microsoftLogin = passport.authenticate("microsoft", {
@@ -705,7 +793,59 @@ export const magicLinkVerifyPost = [
    * @param {Object} profile - Google user profile from OAuth (contains email, name, etc.)
    * @returns {Promise<Object>} user object
    */
-export async function findOrCreateUserFromGoogleProfile(profile, idToken) {
+async function linkGoogleAccountToUser(profile, idToken, linkUserId) {
+    const googleSubject = profile?.id != null ? String(profile.id) : "";
+    if (!googleSubject) {
+        throw new GoogleLinkError("Google profile did not include a subject identifier", "failed");
+    }
+
+    const rawEmail =
+        profile.emails && profile.emails[0] ? profile.emails[0].value : null;
+    const email = rawEmail ? normalizeEmail(rawEmail) : null;
+    if (!email) {
+        throw new GoogleLinkError("Google profile did not include an email address", "failed");
+    }
+    if (!googleEmailIsVerified(profile, idToken)) {
+        throw new GoogleLinkError("Google email is not verified", "failed");
+    }
+
+    const target = await UserDOA.findById(linkUserId);
+    if (!target) {
+        throw new GoogleLinkError("Account not found", "failed");
+    }
+
+    const bySubject = await UserDOA.getUserByGoogleSubject(googleSubject);
+    if (bySubject && bySubject.userId !== target.userId) {
+        throw new GoogleLinkError(
+            "This Google account is already linked to a different account",
+            "conflict",
+        );
+    }
+
+    const byEmail = await findUserByGoogleEmail(rawEmail);
+    if (byEmail && byEmail.userId !== target.userId) {
+        throw new GoogleLinkError(
+            "This Google email belongs to another account",
+            "conflict",
+        );
+    }
+
+    // The app email stays as it is, even when the Google address is different.
+    // An existing subject is replaced only for a link cookie. Settings does not
+    // issue that cookie while the account is already Google.
+    await UserDOA.updateUser(target.userId, {
+        googlesubject: googleSubject,
+        authprovidertypeid: AuthProviderTypeId.GOOGLE,
+    });
+    await UserDOA.updateLastLogin(target.userId);
+    return UserDOA.findById(target.userId);
+}
+
+export async function findOrCreateUserFromGoogleProfile(profile, idToken, options = {}) {
+    if (options?.linkUserId) {
+        return linkGoogleAccountToUser(profile, idToken, options.linkUserId);
+    }
+
     const googleSubject = profile?.id != null ? String(profile.id) : "";
     if (!googleSubject) {
         throw new Error("Google profile did not include a subject identifier");

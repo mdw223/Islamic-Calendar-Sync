@@ -256,7 +256,6 @@ Navigate to **APIs & Services > Library** and enable the following APIs:
 | API | Required for |
 |-----|-------------|
 | **Google People API** | Profile and email access during sign-in |
-| **Google Calendar API** | Optional; only needed if you add Google Calendar API features |
 
 ### 3. Configure the OAuth consent screen
 
@@ -267,7 +266,6 @@ Navigate to **APIs & Services > Library** and enable the following APIs:
    - `openid`
    - `profile`
    - `email`
-   - `https://www.googleapis.com/auth/calendar`
 5. While the app is in **Testing** mode, add any Google accounts that need to log in as **Test users**. Only listed users can authenticate until the app is published.
 
 ### 4. Create OAuth 2.0 credentials

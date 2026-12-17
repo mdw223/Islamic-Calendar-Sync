@@ -54,20 +54,21 @@ Production:  https://api.yourdomain.com/api
 
 ### Auth
 
-- `GET /auth/google/login`
+- `GET /auth/google/login` (clears a leftover Google link cookie, then starts Google sign-in)
+- `GET /auth/google/link` (attaches the chosen Google account to the signed-in Email user, or to the user named by the email-change link cookie; the app email is not replaced)
 - `GET /auth/google/redirect` (returning Google users are identified by stored `GoogleSubject`; email binds only unbound rows)
 - `POST /auth/magiclink/send` (rejected when the matched account is Google-bound)
 - `GET /auth/magiclink/verify`
 - `GET /login/check-email`
 - `GET /auth/email-change/verify`
-- `POST /auth/email-change/confirm` (applies the new email; a Google-linked account is disconnected and must sign in again)
+- `POST /auth/email-change/confirm` (applies the new email; a Google-linked account chooses Google sign-in or email sign-in)
 
 > Microsoft/Apple strategies are implemented but routes are currently commented out in `api/src/endpoints/Routes.js`.
 
 ### Users
 
 - `GET /users/me`
-- `PUT /users/me` (profile fields save immediately; a requested email change stays pending until the new address confirms; confirming a Google-linked account disconnects Google)
+- `PUT /users/me` (profile fields save immediately; a requested email change stays pending until the new address confirms; confirming a Google-linked account asks the user to continue with Google or switch to email sign-in)
 - `DELETE /users/me`
 - `POST /users/logout`
 - `GET /users/:userId` (same-user/admin policy)
