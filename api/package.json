@@ -5,7 +5,8 @@
     "main": "src/index.js",
     "type": "module",
     "scripts": {
-        "start": "nodemon -L src/index.js",
+        "start": "node src/index.js",
+        "dev": "nodemon -L src/index.js",
         "migrate:up": "node scripts/runMigrations.js up",
         "migrate:status": "node scripts/runMigrations.js status",
         "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js",

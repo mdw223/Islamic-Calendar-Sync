@@ -28,7 +28,7 @@ This guide helps you get the Islamic Calendar Sync API and React app running loc
 4. **Configure environment** — Copy or create `.env` in the project root (or locations below). Set at least: `POSTGRES_*`, `JWT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL`, `APP_BASE_URL`. See [Environment variables](#environment-variables).
 5. **Database** — Create the database (e.g. `ics_development`) and run any migrations or seed scripts the project provides. Use pgAdmin or `psql` to connect (default port 5432).
 6. **Run**
-   - Start the API: `cd api && npm start` (listens on `API_PORT`, default 3000).
+   - Start the API: `cd api && npm run dev` (listens on `API_PORT`, default 3000).
    - Start the app: `cd app && npm run dev` (Vite dev server).
    - If you use Docker/nginx as in the repo, start those so the app is served and the API is proxied (e.g. `http://localhost:5000`).
 
