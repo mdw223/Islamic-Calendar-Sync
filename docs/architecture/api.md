@@ -55,17 +55,19 @@ Production:  https://api.yourdomain.com/api
 ### Auth
 
 - `GET /auth/google/login`
-- `GET /auth/google/redirect`
-- `POST /auth/magiclink/send`
+- `GET /auth/google/redirect` (returning Google users are identified by stored `GoogleSubject`; email binds only unbound rows)
+- `POST /auth/magiclink/send` (rejected when the matched account is Google-bound)
 - `GET /auth/magiclink/verify`
 - `GET /login/check-email`
+- `GET /auth/email-change/verify`
+- `POST /auth/email-change/confirm` (applies the new email; a Google-linked account is disconnected and must sign in again)
 
 > Microsoft/Apple strategies are implemented but routes are currently commented out in `api/src/endpoints/Routes.js`.
 
 ### Users
 
 - `GET /users/me`
-- `PUT /users/me`
+- `PUT /users/me` (profile fields save immediately; a requested email change stays pending until the new address confirms; confirming a Google-linked account disconnects Google)
 - `DELETE /users/me`
 - `POST /users/logout`
 - `GET /users/:userId` (same-user/admin policy)

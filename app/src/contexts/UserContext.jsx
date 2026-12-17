@@ -206,10 +206,12 @@ export const UserProvider = ({ children }) => {
           setUser(nextUser);
         } else {
           updateUser(updates);
-        } 
+        }
+        return data;
       } else {
         await OfflineClient.updateUser(updates);
         updateUser(updates);
+        return null;
       }
     },
     [updateUser, user, userLocations],

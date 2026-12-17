@@ -1,4 +1,5 @@
 import { Box, Chip, Container, Paper, Stack, Typography } from "@mui/material";
+import { errorOutlineSx } from "../../../contexts/ErrorFeedback";
 
 export default function InfoPageLayout({
   chipLabel,
@@ -7,6 +8,7 @@ export default function InfoPageLayout({
   subtitle,
   children,
   footerNote,
+  hasError = false,
 }) {
   return (
     <Box sx={{ py: { xs: 3, md: 5 } }}>
@@ -26,7 +28,10 @@ export default function InfoPageLayout({
             </Typography>
           </Stack>
 
-          <Paper variant="outlined" sx={{ p: { xs: 2, sm: 2.5 } }}>
+          <Paper
+            variant="outlined"
+            sx={{ p: { xs: 2, sm: 2.5 }, ...errorOutlineSx(hasError) }}
+          >
             <Stack spacing={2}>{children}</Stack>
           </Paper>
 

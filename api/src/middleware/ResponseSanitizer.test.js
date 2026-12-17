@@ -28,7 +28,7 @@ describe("ResponseSanitizer", () => {
       },
       items: [
         { ok: true, refreshtoken: "remove-me" },
-        { nested: { accesstoken: "remove-too", value: 5 } },
+        { nested: { accesstoken: "remove-too", emailChangeTokenHash: "secret-hash", googleSubject: "sub-1", value: 5 } },
       ],
     };
 

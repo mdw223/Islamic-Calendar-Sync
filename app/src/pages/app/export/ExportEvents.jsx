@@ -30,6 +30,7 @@ import {
   Download,
 } from "lucide-react";
 import { useCalendar } from "../../../contexts/CalendarContext";
+import { errorOutlineSx, useErrorFeedback } from "../../../contexts/ErrorFeedback";
 import { useUser } from "../../../contexts/UserContext";
 import APIClient from "../../../util/ApiClient";
 import OfflineClient from "../../../util/OfflineClient";
@@ -90,7 +91,7 @@ export default function ExportEvents() {
   const { userLocations } = useUser();
 
   const [loading, setLoading] = useState(false);
-  const [actionError, setActionError] = useState("");
+  const [actionError, setActionError] = useErrorFeedback();
   const [definitions, setDefinitions] = useState([]);
   const [search, setSearch] = useState("");
   const [step, setStep] = useState(0);
@@ -377,11 +378,14 @@ export default function ExportEvents() {
         </Typography>
       </Stack>
 
-      {!!actionError && <Alert severity="error">{actionError}</Alert>}
       {loading && <Alert severity="info">Loading export options...</Alert>}
 
-      <Paper variant="outlined" sx={{ p: 2 }}>
+      <Paper
+        variant="outlined"
+        sx={{ p: 2, ...errorOutlineSx(!!actionError) }}
+      >
         <Stack spacing={2}>
+          {!!actionError && <Alert severity="error">{actionError}</Alert>}
           <Stack
             direction="row"
             spacing={1}

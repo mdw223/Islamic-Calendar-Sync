@@ -64,9 +64,25 @@ CREATE TABLE "User" (
     ExpiresAt TIMESTAMP,
     Scopes VARCHAR(1000),
     IsExpired BOOLEAN NOT NULL DEFAULT TRUE,
+    PendingEmail VARCHAR(255) NULL,
+    EmailChangeTokenHash VARCHAR(64) NULL,
+    EmailChangeExpiresAt TIMESTAMPTZ NULL,
+    GoogleSubject VARCHAR(255) NULL,
     FOREIGN KEY (CalculationMethodId) REFERENCES CalculationMethod(CalculationMethodId) ON DELETE RESTRICT,
     FOREIGN KEY (AuthProviderTypeId) REFERENCES AuthProviderType(AuthProviderTypeId) ON DELETE RESTRICT
 );
+
+CREATE UNIQUE INDEX idx_user_emailchangetokenhash
+    ON "User" (EmailChangeTokenHash)
+    WHERE EmailChangeTokenHash IS NOT NULL;
+
+CREATE UNIQUE INDEX idx_user_pendingemail
+    ON "User" (PendingEmail)
+    WHERE PendingEmail IS NOT NULL;
+
+CREATE UNIQUE INDEX idx_user_googlesubject
+    ON "User" (GoogleSubject)
+    WHERE GoogleSubject IS NOT NULL;
 
 -- Stores opaque subscription-feed tokens per user (multi-link support).
 CREATE TABLE SubscriptionToken (
@@ -307,7 +323,10 @@ INSERT INTO SchemaMigration (MigrationId, Checksum) VALUES
     ('003_add_attributed_definition_id_to_event', 'init-baseline'),
     ('004_add_schema_migrations_table', 'init-baseline'),
     ('005_remove_event_type', 'init-baseline'),
-    ('006_add_contact_submission', 'init-baseline')
+    ('006_add_contact_submission', 'init-baseline'),
+    ('007_add_user_email_change', 'init-baseline'),
+    ('008_add_user_google_subject', 'init-baseline'),
+    ('009_normalize_user_emails', 'init-baseline')
 ON CONFLICT (MigrationId) DO NOTHING;
 
 -- Insert default calendar provider types (calendar integration providers)

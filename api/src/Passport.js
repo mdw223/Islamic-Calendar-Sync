@@ -13,6 +13,29 @@ import { generateForNewUser } from "./services/IslamicEventService.js";
 import { Strategy as MagicLinkStrategy } from "passport-magic-link";
 import MagicLinkTokenDOA from "./model/db/doa/MagicLinkTokenDOA.js";
 import { sendMagicLinkEmail } from "./services/SmtpMailer.js";
+import { normalizeEmail } from "./util/Normalize.js";
+
+export const GOOGLE_SIGN_IN_REQUIRED_MESSAGE =
+  "This account signs in with Google. Use Continue with Google.";
+
+export function isGoogleBoundUser(user) {
+  return Boolean(user?.googleSubject);
+}
+
+export function assertMagicLinkAllowed(user) {
+  if (isGoogleBoundUser(user)) {
+    throw new Error(GOOGLE_SIGN_IN_REQUIRED_MESSAGE);
+  }
+}
+
+function googleEmailIsVerified(profile) {
+  const verified = profile?.emails?.[0]?.verified;
+  return verified === true || verified === "true";
+}
+
+async function findUserByGoogleEmail(email) {
+  return UserDOA.getUserByEmail(email);
+}
 
 /**
  * Issue a signed JWT for the given user. Used after email code verify and Google OAuth.
@@ -94,7 +117,7 @@ passport.use(
           expires_in: params?.expires_in,
           scope: params?.scope,
         };
-        const user = await findOrCreateUserFromGoogleProfile(profile, tokens);
+        const user = await findOrCreateUserFromGoogleProfile(profile);
         req.googleTokens = tokens;
         verified(null, user);
       } catch (err) {
@@ -186,25 +209,12 @@ export const googleLogin = passport.authenticate("google", {
 /**
  * GET /auth/google/redirect
  *
- * Handle Google OAuth2 callback, store tokens, issue JWT, and redirect to frontend with token.
+ * Handle Google OAuth2 callback, issue JWT, and redirect to frontend with token.
  * Frontend should read token from URL (e.g. hash fragment) and store it, then send as Authorization: Bearer.
  */
 const googleRedirectHandler = async (req, res) => {
   try {
     const user = req.user;
-    const tokens = req.googleTokens;
-
-    // OAuth tokens are not stored — Google is used for identity only, not API calls.
-    // const expiresAt = tokens?.expires_in ? new Date(Date.now() + tokens.expires_in * 1000) : null;
-    // if (tokens) {
-    //   await UserDOA.updateUser(user.userId, {
-    //     accesstoken: tokens.access_token,
-    //     refreshtoken: tokens.refresh_token || null,
-    //     expiresat: expiresAt,
-    //     scopes: tokens.scope || null,
-    //     isexpired: false,
-    //   });
-    // }
 
     const token = signToken(user);
     const frontendBase = appConfig.BASE_URL;
@@ -342,6 +352,9 @@ passport.use(
           throw new Error("User email is required for magic link");
         }
 
+        const existingUser = await UserDOA.getUserByEmail(user.email);
+        assertMagicLinkAllowed(existingUser);
+
         // Construct full magic-link URL
         const magicLink = `${appConfig.API_PUBLIC_URL}/api/auth/magiclink/verify?token=${encodeURIComponent(token)}`;
 
@@ -364,8 +377,10 @@ passport.use(
           throw new Error("User email is required for authentication");
         }
 
-        // Find or create user by email
+        // Find or create user by email. UserDOA normalizes the address.
         let dbUser = await UserDOA.getUserByEmail(user.email);
+
+        assertMagicLinkAllowed(dbUser);
 
         if (!dbUser) {
           // New user: create account with EMAIL auth provider
@@ -377,6 +392,17 @@ passport.use(
           defaultLogger.info("New user created via magic link", {
             email: user.email,
             userId: dbUser.userId,
+          });
+        } else if (dbUser.authProviderTypeId !== AuthProviderTypeId.EMAIL) {
+          // A successful magic-link login means this account's one sign-in
+          // method is email. Bound Google users never reach this branch
+          // because assertMagicLinkAllowed already rejected them. This
+          // converts leftover non-email rows, such as a legacy Google
+          // account whose GoogleSubject is still empty, to Email and
+          // clears any leftover Google subject.
+          dbUser = await UserDOA.updateUser(dbUser.userId, {
+            authprovidertypeid: AuthProviderTypeId.EMAIL,
+            googlesubject: null, // already null
           });
         }
 
@@ -402,6 +428,23 @@ passport.use(
  * Expected POST body: { email: "user@example.com" }
  */
 export const magicLinkSend = [
+  async (req, res, next) => {
+    try {
+      const email = req.body?.email;
+      if (email) {
+        const existingUser = await UserDOA.getUserByEmail(email);
+        if (isGoogleBoundUser(existingUser)) {
+          return res.status(400).json({
+            success: false,
+            message: GOOGLE_SIGN_IN_REQUIRED_MESSAGE,
+          });
+        }
+      }
+      next();
+    } catch (err) {
+      next(err);
+    }
+  },
   passport.authenticate("magiclink", {
     action: "requestToken",
     failureRedirect: "/login?error=magic_link_send_failed",
@@ -591,88 +634,57 @@ export const magicLinkVerifyPost = [
 
 /**
    * Find or create a user based on a Google profile.
-   * Sets authProviderTypeId to GOOGLE and stores OAuth tokens in User table.
-   * Optionally creates CalendarProvider for calendar integration.
+   * Sets authProviderTypeId to GOOGLE.
    *
    * @param {Object} profile - Google user profile from OAuth (contains email, name, etc.)
-   * @param {Object} tokens - OAuth tokens: { access_token, refresh_token?, expires_in, scope }
    * @returns {Promise<Object>} user object
    */
-export async function findOrCreateUserFromGoogleProfile(profile, tokens = null) {
-    const email =
+export async function findOrCreateUserFromGoogleProfile(profile) {
+    const googleSubject = profile?.id != null ? String(profile.id) : "";
+    if (!googleSubject) {
+        throw new Error("Google profile did not include a subject identifier");
+    }
+
+    const rawEmail =
         profile.emails && profile.emails[0] ? profile.emails[0].value : null;
+    const email = rawEmail ? normalizeEmail(rawEmail) : null;
     const name = profile.displayName || email;
 
-    if (!email) {
-        throw new Error("Google profile did not include an email address");
-    }
-
-    // OAuth tokens are not stored — Google is used for identity only, not API calls.
-    // const expiresAt = tokens?.expires_in
-    //     ? new Date(Date.now() + tokens.expires_in * 1000)
-    //     : null;
-
-    // Find or create user with Google auth provider
-    let user = await UserDOA.getUserByEmail(email);
+    // Returning Google login is keyed by the stable subject id.
+    let user = await UserDOA.getUserByGoogleSubject(googleSubject);
 
     if (!user) {
-        // Create new user with Google auth
-        user = await UserDOA.createUser({
-            email,
-            name,
-            authProviderTypeId: AuthProviderTypeId.GOOGLE,
-        });
-        // await UserDOA.updateUser(user.userId, {
-        //     accesstoken: tokens?.access_token || null,
-        //     refreshtoken: tokens?.refresh_token || null,
-        //     expiresat: expiresAt,
-        //     scopes: tokens?.scope || null,
-        //     isexpired: false,
-        // });
-    } else if (tokens) {
-        // Update auth provider type only; tokens are not persisted.
+        if (!email) {
+            throw new Error("Google profile did not include an email address");
+        }
+        if (!googleEmailIsVerified(profile)) {
+            throw new Error("Google email is not verified");
+        }
+
+        const existing = await findUserByGoogleEmail(rawEmail);
+        if (existing) {
+            if (existing.googleSubject && existing.googleSubject !== googleSubject) {
+                throw new Error("This email is already linked to a different Google account");
+            }
+            await UserDOA.updateUser(existing.userId, {
+                googlesubject: googleSubject,
+                authprovidertypeid: AuthProviderTypeId.GOOGLE,
+            });
+            user = existing;
+        } else {
+            user = await UserDOA.createUser({
+                email,
+                name,
+                authProviderTypeId: AuthProviderTypeId.GOOGLE,
+                googleSubject,
+            });
+        }
+    } else {
+        // Keep the stored app email.
         await UserDOA.updateUser(user.userId, {
             authprovidertypeid: AuthProviderTypeId.GOOGLE,
-            // accesstoken: tokens.access_token,
-            // refreshtoken: tokens.refresh_token || user.refreshToken,
-            // expiresat: expiresAt,
-            // scopes: tokens.scope || user.scopes,
-            // isexpired: false,
         });
-        // await UserDOA.updateUser(user.userId, {
-        //     authprovidertypeid: AuthProviderTypeId.GOOGLE,
-        //     accesstoken: tokens.access_token,
-        //     refreshtoken: tokens.refresh_token || user.refreshToken,
-        //     expiresat: expiresAt,
-        //     scopes: tokens.scope || user.scopes,
-        //     isexpired: false,
-        // });
     }
-
-    // CalendarProvider token storage disabled — no Google Calendar API calls are made.
-    // let calendarProvider = await CalendarProviderDOA.findByUserAndType(
-    //     user.userId,
-    //     CalendarProviderTypeId.GOOGLE_CALENDAR,
-    // );
-    // if (!calendarProvider && tokens) {
-    //     await CalendarProviderDOA.createCalendarProvider({
-    //         userId: user.userId,
-    //         calendarProviderTypeId: CalendarProviderTypeId.GOOGLE_CALENDAR,
-    //         email,
-    //         accessToken: tokens.access_token || null,
-    //         refreshToken: tokens.refresh_token || null,
-    //         expiresAt: expiresAt,
-    //         scopes: tokens.scope || null,
-    //         salt: null,
-    //     });
-    // } else if (calendarProvider && tokens) {
-    //     await CalendarProviderDOA.updateTokens(calendarProvider.calendarProviderId, {
-    //         accessToken: tokens.access_token,
-    //         refreshToken: tokens.refresh_token || calendarProvider.refreshToken,
-    //         expiresAt: expiresAt,
-    //         scopes: tokens.scope || calendarProvider.scopes,
-    //     });
-    // }
 
     // Update last login timestamp
     await UserDOA.updateLastLogin(user.userId);

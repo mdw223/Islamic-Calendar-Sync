@@ -22,18 +22,25 @@ pool.on("connect", () => {
   );
 });
 
+// Idle client errors (57P01 after a Postgres restart, 57P02, 57P03, connection
+// reset) drop that client from the pool. Do not exit; the next query opens a
+// new connection. Without this listener, Node treats the error event as fatal.
 pool.on("error", (err) => {
+  const details = {
+    message: err?.message,
+    code: err?.code,
+    stack: err?.stack,
+  };
   getAppLogger().then((l) => {
     if (l) {
       l.error("Unexpected error on idle client", {
         context: "db",
         component: "DBConnection",
-        error: err,
+        error: details,
       });
     } else {
-      console.error("Unexpected error on idle client", err);
+      console.error("Unexpected error on idle client", details);
     }
-    process.exit(-1);
   });
 });
 

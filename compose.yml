@@ -4,6 +4,9 @@ services:
     build:
       context: ./api
       dockerfile: Dockerfile
+      args:
+        NODE_ENV: development
+    command: npm run dev
     container_name: api_service
     env_file:
       - .env

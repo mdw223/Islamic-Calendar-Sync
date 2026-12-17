@@ -17,6 +17,10 @@ import {
   useTheme,
   useMediaQuery,
   Tooltip,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
 } from "@mui/material";
 import {
   Calendar,
@@ -36,6 +40,9 @@ import { ThemeContext } from "../contexts/ThemeContext";
 import UserBadge from "./UserBadge";
 import GlobalSearch from "./GlobalSearch";
 
+const SHARE_MESSAGE =
+  "Sync Islamic/Hijri dates directly to your calendar app — holidays, events, and more with their meanings. Check it out!\nhttps://islamiccalendarsync.com";
+
 const Navbar = () => {
   const { user, logout } = useUser();
   const navigate = useNavigate();
@@ -46,29 +53,27 @@ const Navbar = () => {
   };
   const { themeMode, setThemeMode } = useContext(ThemeContext);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
+  const [shareCopyError, setShareCopyError] = useState("");
 
-  const handleShare = async () => {
-    const shareData = {
-      title: "Islamic Calendar Sync",
-      text: "Sync Islamic/Hijri dates directly to your calendar app — holidays, events, and more with their meanings. Check it out!",
-      url: "https://islamiccalendarsync.com",
-    };
-    if (navigator.share) {
-      try {
-        await navigator.share(shareData);
-      } catch {
-        // user cancelled or share failed — no action needed
-      }
-    } else {
-      try {
-        await navigator.clipboard.writeText(
-          shareData.text + "\n" + shareData.url,
-        );
-      } catch {
-        // clipboard access denied — snackbar still shows so user sees something
-      }
+  const closeShare = () => {
+    setShareOpen(false);
+    setShareCopied(false);
+    setShareCopyError("");
+  };
+
+  const copyShare = async () => {
+    try {
+      await navigator.clipboard.writeText(SHARE_MESSAGE);
+      setShareCopied(true);
+      setShareCopyError("");
+    } catch {
+      setShareCopied(false);
+      setShareCopyError("Could not copy to clipboard.");
     }
   };
+
   const muiTheme = useTheme();
   const isMobile = useMediaQuery(muiTheme.breakpoints.down("md"));
 
@@ -163,7 +168,7 @@ const Navbar = () => {
               <Box sx={{ display: "flex", gap: 2, alignItems: "center" }}>
                 <Tooltip title="Share with friends">
                   <IconButton
-                    onClick={handleShare}
+                    onClick={() => setShareOpen(true)}
                     color="inherit"
                     aria-label="Share"
                   >
@@ -220,7 +225,7 @@ const Navbar = () => {
               <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
                 <Tooltip title="Share with friends">
                   <IconButton
-                    onClick={handleShare}
+                    onClick={() => setShareOpen(true)}
                     color="inherit"
                     aria-label="Share"
                   >
@@ -303,6 +308,38 @@ const Navbar = () => {
           </Box>
         </Drawer>
       </AppBar>
+
+      <Dialog open={shareOpen} onClose={closeShare} maxWidth="xs" fullWidth>
+        <DialogTitle>Share with friends</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            This is the message that will be copied.
+          </Typography>
+          <Box
+            sx={{
+              border: "1px solid",
+              borderColor: "divider",
+              borderRadius: 1,
+              p: 1.5,
+              whiteSpace: "pre-wrap",
+              userSelect: "text",
+            }}
+          >
+            {SHARE_MESSAGE}
+          </Box>
+          {shareCopyError ? (
+            <Typography variant="body2" color="error" sx={{ mt: 1.5 }}>
+              {shareCopyError}
+            </Typography>
+          ) : null}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={closeShare}>Close</Button>
+          <Button variant="contained" onClick={copyShare}>
+            {shareCopied ? "Copied" : "Copy"}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </>
   );
 };

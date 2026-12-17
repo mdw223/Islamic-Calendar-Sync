@@ -20,6 +20,7 @@ import MicrosoftIcon from "../../../assets/microsoft.svg";
 import GoogleIcon from "../../../assets/google.svg";
 import CalIcon from "../../../assets/cal-com.svg";
 import APIClient from "../../../util/ApiClient";
+import { errorOutlineSx, useErrorFeedback } from "../../../contexts/ErrorFeedback";
 
 const LoginPage = () => {
   const [email, setEmail] = useState("");
@@ -28,7 +29,7 @@ const LoginPage = () => {
   const muiTheme = useTheme();
 
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useErrorFeedback();
 
   const handleBack = () => {
     if (window.history.length > 1) {
@@ -51,7 +52,10 @@ const LoginPage = () => {
       await APIClient.requestMagicLink(email);
       setStep("sent");
     } catch (err) {
-      setError(err.message || "Failed to send magic link");
+      setError(
+        err.message ||
+          "Failed to send magic link. If this account uses Google, continue with Google.",
+      );
     } finally {
       setIsLoading(false);
     }
@@ -60,7 +64,13 @@ const LoginPage = () => {
   return (
     <Paper
       elevation={12}
-      sx={{ p: 4, borderRadius: 5, width: "100%", textAlign: "center" }}
+      sx={{
+        p: 4,
+        borderRadius: 5,
+        width: "100%",
+        textAlign: "center",
+        ...errorOutlineSx(!!error),
+      }}
     >
       <Box sx={{ mb: 4, position: "relative" }}>
         <IconButton

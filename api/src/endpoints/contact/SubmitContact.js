@@ -2,13 +2,13 @@ import { rateLimit, ipKeyGenerator } from "express-rate-limit";
 import ContactSubmissionDOA from "../../model/db/doa/ContactSubmissionDOA.js";
 import { contactConfig } from "../../Config.js";
 import { sendContactEmail } from "../../services/SmtpMailer.js";
-import { defaultLogger, extractUserId } from "../../middleware/Logger.js";
+import { defaultLogger, extractUserId } from "../../middleware/Logger.js";''
+import { emailRegex } from "../../Constants.js";
+import { normalizeString, normalizeEmail } from "../../util/Normalize.js";
 
 const NAME_MAX_LENGTH = 120;
 const SUBJECT_MAX_LENGTH = 200;
 const MESSAGE_MAX_LENGTH = 5000;
-
-const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const contactIpRateLimiter = rateLimit({
   windowMs: 24 * 60 * 60 * 1000,
@@ -21,14 +21,6 @@ const contactIpRateLimiter = rateLimit({
     message: "Too many contact requests. Please try again later.",
   },
 });
-
-function normalizeString(value) {
-  return String(value ?? "").trim();
-}
-
-function normalizeEmail(value) {
-  return normalizeString(value).toLowerCase();
-}
 
 function createPublicError(statusCode, message) {
   const err = new Error(message);

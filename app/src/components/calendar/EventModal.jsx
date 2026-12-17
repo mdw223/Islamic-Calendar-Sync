@@ -33,6 +33,7 @@ import {
   TimePicker,
 } from "@mui/x-date-pickers";
 import { useCalendar } from "../../contexts/CalendarContext";
+import { errorOutlineSx, useErrorFeedback } from "../../contexts/ErrorFeedback";
 import { useUser } from "../../contexts/UserContext";
 import RichTextEditor from "../RichTextEditor";
 import { buildRecurrenceRRule } from "../../util/RecurrenceBuilder";
@@ -126,7 +127,7 @@ export default function EventModal({ open, onClose, initialDate, event }) {
   const [draftColor, setDraftColor] = useState(DEFAULT_EVENT_COLOR);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [error, setError] = useState(null);
+  const [error, setError] = useErrorFeedback();
   const nameRef = useRef("");
   const locationRef = useRef("");
   const descriptionRef = useRef("");
@@ -356,7 +357,13 @@ export default function EventModal({ open, onClose, initialDate, event }) {
   }
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth="sm"
+      fullWidth
+      slotProps={{ paper: { sx: errorOutlineSx(!!error) } }}
+    >
       <DialogTitle sx={{ pb: 1 }}>
         {isEdit ? "Edit Event" : "New Event"}
       </DialogTitle>
@@ -367,11 +374,7 @@ export default function EventModal({ open, onClose, initialDate, event }) {
         <DialogContent
           sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 2 }}
         >
-          {error && (
-            <Typography variant="body2" color="error">
-              {error}
-            </Typography>
-          )}
+          {!!error && <Alert severity="error">{error}</Alert>}
 
           <TextField
             key={

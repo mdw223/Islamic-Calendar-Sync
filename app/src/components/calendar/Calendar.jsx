@@ -2,6 +2,7 @@ import { Alert, Box, Collapse, LinearProgress } from "@mui/material";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { useCalendar } from "../../contexts/CalendarContext";
+import { errorOutlineSx, useErrorFeedback } from "../../contexts/ErrorFeedback";
 import { useUser } from "../../contexts/UserContext";
 import CalendarActionBar from "./CalendarActionBar";
 import CalendarToolbar from "./CalendarToolbar";
@@ -56,7 +57,7 @@ export default function Calendar() {
 
   // ── Refresh feedback state ────────────────────────────────────────────────
   const [refreshFeedback, setRefreshFeedback] = useState(null);
-  const [feedbackError, setFeedbackError] = useState(null);
+  const [feedbackError, setFeedbackError] = useErrorFeedback();
   const refreshTimer = useRef(null);
 
   const routeState = useMemo(
@@ -274,6 +275,7 @@ export default function Calendar() {
         flexDirection: "column",
         height: "100%",
         minHeight: 0,
+        ...errorOutlineSx(!!feedbackError),
       }}
     >
       <CalendarToolbar
@@ -289,10 +291,10 @@ export default function Calendar() {
       />
 
       {/* Refresh error banner */}
-      <Collapse in={feedbackError != null}>
+      <Collapse in={!!feedbackError}>
         <Alert
           severity="error"
-          onClose={() => setFeedbackError(null)}
+          onClose={() => setFeedbackError("")}
           sx={{ borderRadius: 0 }}
         >
           {feedbackError}
