@@ -3,7 +3,10 @@
 # Local full-stack: compose.yml. Legacy build-on-VPS: compose.prod.yml.
 #
 # On the VPS, Ansible writes .env next to this file (saved as compose.yml) and
-# fetches Sql.Migrations/init.sql into ./init.sql.
+# fetches Sql.Migrations/init.sql into ./init.sql. init.sql runs only when the
+# Postgres volume is first created. Pending files in Sql.Migrations are applied
+# from this image before containers are recreated:
+#   docker compose run --rm -T api node scripts/runMigrations.js up
 name: ics
 
 services:

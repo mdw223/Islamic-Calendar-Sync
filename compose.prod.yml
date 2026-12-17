@@ -14,8 +14,8 @@
 services:
   api:
     build:
-      context: ./api
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: api/Dockerfile
     container_name: api_service_prod
     ports:
       - "127.0.0.1:3000:3000"

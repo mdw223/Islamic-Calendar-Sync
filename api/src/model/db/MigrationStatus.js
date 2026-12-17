@@ -6,7 +6,10 @@ import { fileURLToPath } from "url";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const defaultRepoRoot = path.resolve(__dirname, "..", "..", "..", "..");
-const defaultMigrationDir = path.join(defaultRepoRoot, "Sql.Migrations");
+// Local checkouts keep Sql.Migrations at the repo root. The published image
+// sets MIGRATIONS_DIR because that folder is copied to /app/Sql.Migrations.
+const defaultMigrationDir =
+  process.env.MIGRATIONS_DIR || path.join(defaultRepoRoot, "Sql.Migrations");
 
 function parseSortKey(filename) {
   const match = filename.match(/^(\d+)/);
