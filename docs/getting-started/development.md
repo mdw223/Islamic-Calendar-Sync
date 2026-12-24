@@ -6,7 +6,7 @@ This is a full-stack application with:
 
 - **Frontend**: React/Vite app served via Nginx at port 5000 in Docker dev
 - **Backend**: Node.js/Express API running on port 3000
-- **Database**: PostgreSQL for development and testing (Docker volume-backed)
+- **Database**: PostgreSQL 18.7 for development and testing (Docker volume-backed). The official 18+ image stores data under `/var/lib/postgresql`, not `/var/lib/postgresql/data`.
 - **Proxy**: Nginx reverse proxy on ports 80/443
 
 ## Environment Setup
@@ -77,6 +77,8 @@ docker compose up -d --force-recreate
 # Normal development - reuse existing containers
 docker compose up -d
 ```
+
+A PostgreSQL 15 volume cannot be reused as-is after this image bump. Dump the old database, recreate the volume, start `postgres:18.7`, then restore. `init.sql` runs only on an empty data directory.
 
 The `-d` flag stands for "detached mode," meaning the containers will run in the background. You won't see the logs in the terminal, but you can still interact with running containers.
 

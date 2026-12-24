@@ -48,14 +48,15 @@ services:
 
   # Database Service 
   database:
-    image: postgres:15
+    image: postgres:18.7
     container_name: ics_postgres_db_dev
     env_file:
       - .env
     ports:
       - "5432:5432"
     volumes:
-      - postgres_dev_data:/var/lib/postgresql/data
+      # Postgres 18+ stores PGDATA under /var/lib/postgresql/<major>/docker.
+      - postgres_dev_data:/var/lib/postgresql
       - ./Sql.Migrations/init.sql:/docker-entrypoint-initdb.d/init.sql
 
 volumes:
