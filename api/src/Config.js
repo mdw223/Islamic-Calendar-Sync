@@ -2,7 +2,8 @@
 import { AuthProviderKey } from "./Constants.js";
 
 export const appConfig = {
-  PORT: process.env.API_PORT || 3000,
+  // Render and other hosts inject PORT. Local Docker still uses API_PORT.
+  PORT: process.env.PORT || process.env.API_PORT || 3000,
   NODE_ENV: process.env.NODE_ENV,
   TRUST_PROXY: true,
   BASE_URL: process.env.APP_BASE_URL,
@@ -23,11 +24,13 @@ export const jwtConfig = {
 };
 
 export const dbConfig = {
+  URL: process.env.DATABASE_URL,
   HOST: process.env.DB_HOST,
   USER: process.env.POSTGRES_USER,
   PASSWORD: process.env.POSTGRES_PASSWORD,
   DATABASE: process.env.POSTGRES_DB,
-  PORT: process.env.DB_PORT
+  PORT: process.env.DB_PORT,
+  SSL: process.env.DB_SSL,
 };
 
 export const logConfig = {
@@ -101,6 +104,7 @@ export const contactConfig = {
 };
 
 export const redisConfig = {
+  URL: process.env.REDIS_URL,
   HOST: process.env.REDIS_HOST || 'redis',
   PORT: process.env.REDIS_PORT || 6379,
 };

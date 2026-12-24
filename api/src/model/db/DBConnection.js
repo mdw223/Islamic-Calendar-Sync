@@ -1,16 +1,9 @@
-import { dbConfig, logConfig } from "../../Config.js";
+import { logConfig } from "../../Config.js";
+import { getPgPoolConfig } from "./PgConfig.js";
 import pkg from "pg";
 const { Pool } = pkg;
 
-// node-pg expects lowercase keys (host, user, etc.); dbConfig uses uppercase
-const pgConfig = {
-  host: dbConfig.HOST,
-  user: dbConfig.USER,
-  password: dbConfig.PASSWORD,
-  database: dbConfig.DATABASE,
-  port: Number(dbConfig.PORT) || 5432,
-};
-const pool = new Pool(pgConfig);
+const pool = new Pool(getPgPoolConfig());
 
 // Test the connection
 pool.on("connect", () => {

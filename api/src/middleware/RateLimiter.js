@@ -1,13 +1,12 @@
 import { rateLimit, ipKeyGenerator } from 'express-rate-limit'
 import { RedisStore } from 'rate-limit-redis'
 import { createClient } from 'redis'
-import { appConfig, redisConfig } from '../Config.js'
+import { appConfig } from '../Config.js'
 import { defaultLogger } from './Logger.js'
+import { getRedisClientOptions } from '../util/RedisClientOptions.js'
 
 // Create a Redis client of docker container
-const client = createClient({
-	url: `redis://${redisConfig.HOST}:${redisConfig.PORT}`,
-});
+const client = createClient(getRedisClientOptions());
 // Handle Redis client errors
 client.on('error', (err) => defaultLogger.error('Redis client error', { error: err }));
 // Connect to the Redis server

@@ -42,18 +42,13 @@ async function loadEnvFromFile(envPath) {
 
 await loadEnvFromFile(path.join(repoRoot, ".env"));
 const { dbConfig } = await import("../src/Config.js");
+const { getPgPoolConfig } = await import("../src/model/db/PgConfig.js");
 
 function createPool(host) {
-  return new Pool({
-    host,
-    user: dbConfig.USER,
-    password: dbConfig.PASSWORD,
-    database: dbConfig.DATABASE,
-    port: Number(dbConfig.PORT) || 5432,
-  });
+  return new Pool(getPgPoolConfig(host));
 }
 
-let pool = createPool(dbConfig.HOST);
+let pool = createPool();
 
 async function withClient(work) {
   try {
