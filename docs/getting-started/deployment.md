@@ -364,7 +364,7 @@ Set repository secret `VITE_API_BASE_URL` to `https://api.yourdomain.com/api` (m
 
 ## 8) Configure frontend to use VPS API URL
 
-The SPA uses `VITE_API_BASE_URL` in `app/src/util/HttpClient.js`. The value must include the **`/api` path** so it matches Nginx and your existing API routes (e.g. `/api/users/me` is rewritten to `/users/me` upstream).
+The SPA uses `VITE_API_BASE_URL` in `app/src/util/HttpClient.js`. The value must include the **`/api` path** so it matches the API routes (e.g. `/api/users/me`).
 
 - Example: `VITE_API_BASE_URL=https://api.yourdomain.com/api`
 

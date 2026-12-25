@@ -5,7 +5,7 @@ export const GOOGLE_LINK_COOKIE = "google_link";
 const GOOGLE_LINK_PURPOSE = "google-link";
 const GOOGLE_LINK_TTL_SECONDS = 10 * 60;
 
-// Path is the browser path. The API is mounted behind a proxy that strips /api.
+// Path is the browser path. Clients call the API under /api.
 export const googleLinkCookieOptions = {
   httpOnly: true,
   sameSite: "lax",

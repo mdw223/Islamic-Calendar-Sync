@@ -30,7 +30,7 @@ export default class APIClient {
 
   /**
    * Get the URL to initiate Google OAuth2 login via the backend.
-   * Always targets /api/auth/google/login (required when behind a proxy that strips /api).
+   * Always targets /api/auth/google/login.
    */
   static getGoogleLoginUrl() {
     return `${HTTPClient.baseURL}/auth/google/login`;
