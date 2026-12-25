@@ -6,7 +6,7 @@ Start here if you're new to the project.
 
 - [Setup](getting-started/setup.md) — run the API and React app locally
 - [Development](getting-started/development.md) — Docker workflows, env files, day-to-day work
-- [Deployment](getting-started/deployment.md) — Contabo VPS backend, GitHub Pages frontend, domain
+- [Deployment](getting-started/deployment.md) — historical Contabo VPS and GitHub Pages notes
 
 ## Architecture
 

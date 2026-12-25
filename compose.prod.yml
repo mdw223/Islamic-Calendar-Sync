@@ -1,5 +1,5 @@
 # Legacy build-on-VPS stack (API build + in-compose nginx).
-# Preferred VPS path: compose.ghcr.yml + host nginx via vps-infra (GHCR image, no build).
+# Legacy VPS compose. Production API now runs on Render.
 # Local dev full stack still uses compose.yml + proxy/nginx.conf.
 
 # ======================================================================================
