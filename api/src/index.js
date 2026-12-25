@@ -11,6 +11,7 @@ import { authenticateJwt } from "./Passport.js";
 import cookieParser from "cookie-parser";
 import { pool } from "./model/db/DBConnection.js";
 import { rateLimiter } from "./middleware/RateLimiter.js";
+import healthRoutes from "./endpoints/health/Health.js";
 import cors from "cors";
 import { verifySmtpConnection } from "./services/SmtpMailer.js";
 import { logMigrationStatus } from "./services/MigrationStatusLogger.js";
@@ -38,15 +39,15 @@ app.use(cookieParser());
 app.use(passport.initialize());
 // Set req.user when a valid JWT is present (httpOnly cookie or Authorization Bearer); otherwise leave req.user undefined
 app.use(authenticateJwt);
+// Register health before the limiter so Render probes and uptime checks cannot exhaust the window.
+app.use("/api/health", healthRoutes);
 app.use(rateLimiter);
 
 app.use(requestLogger);
 app.use(requestSanitizer); // Strip __proto__, constructor, prototype keys from req.body/query/params
 app.use(responseSanitizer); // Wrap res.json() to strip redacted keys (salt, tokens, etc.) before sending
 // Public clients call /api/... (Vercel, magic links, OAuth, subscription URLs).
-// Keep the unprefixed mount so local nginx and the current VPS rewrite still work.
 app.use("/api", routes);
-app.use(routes);
 app.use(NotFoundMiddleware);
 app.use(ErrorHandlerMiddleware);
 
