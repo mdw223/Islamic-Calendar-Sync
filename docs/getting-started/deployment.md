@@ -1,5 +1,7 @@
 # Deployment Guide: Contabo VPS Backend + GitHub Pages Frontend + Namecheap Domain
 
+Production now runs the frontend on Vercel and the API, Postgres, and Redis on Render. The GitHub workflows that published a GHCR image and deployed to the Contabo VPS are retired. The rest of this file is the old VPS path.
+
 This guide walks you through hosting:
 
 - Backend API on a **Contabo VPS** (Docker containers)
@@ -547,7 +549,7 @@ docker logs api_service_prod --tail 10
 
 ## 15) Backend CI/CD (GitHub Actions → VPS)
 
-Workflow: `.github/workflows/deploy-vps.yml` (runs on push to `main` or manual dispatch).
+`.github/workflows/deploy-vps.yml` is retired. Render deploys the API from this repository. The notes below are historical.
 
 ### Two different SSH keys (do not mix them up)
 
@@ -611,4 +613,4 @@ Paste into `VPS_SSH_KEY` as-is (multiline is supported). Do **not** paste the `.
 - **Still publickey failed:** `VPS_USER` does not match the account that owns `authorized_keys`, or the wrong key is in the secret.
 - **Host key / connection refused:** Check `VPS_HOST`, firewall (`ufw allow OpenSSH`), and that SSH listens on port 22 (or set `port` in the workflow if you use a custom port).
 - **`git pull` fails inside the job:** SSH from Actions worked; fix the **VPS → GitHub** deploy key (section 6.1), not `VPS_SSH_KEY`.
-- **Temporary debug:** add `debug: true` under `with:` in `deploy-vps.yml`, re-run once, then remove it (avoids leaking paths in logs).
+- **Temporary debug:** that workflow is retired. Do not restore `deploy-vps.yml` for a debug run.

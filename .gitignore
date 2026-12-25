@@ -10,3 +10,5 @@ api/coverage/*
 # ...but keep template
 !.env.example
 .cursor/plans/
+ics.dump
+*.dump

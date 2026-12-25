@@ -1,4 +1,4 @@
-# VPS runtime stack for GHCR (source of truth for vps-infra Ansible).
+# Former VPS runtime stack for GHCR. Production API now runs on Render.
 # Frontend is on Vercel. Host nginx terminates TLS for api.islamiccalendarsync.com.
 # Local full-stack: compose.yml. Legacy build-on-VPS: compose.prod.yml.
 #
