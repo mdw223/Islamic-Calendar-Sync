@@ -43,6 +43,9 @@ app.use(rateLimiter);
 app.use(requestLogger);
 app.use(requestSanitizer); // Strip __proto__, constructor, prototype keys from req.body/query/params
 app.use(responseSanitizer); // Wrap res.json() to strip redacted keys (salt, tokens, etc.) before sending
+// Public clients call /api/... (Vercel, magic links, OAuth, subscription URLs).
+// Keep the unprefixed mount so local nginx and the current VPS rewrite still work.
+app.use("/api", routes);
 app.use(routes);
 app.use(NotFoundMiddleware);
 app.use(ErrorHandlerMiddleware);
@@ -55,6 +58,6 @@ app.listen(appConfig.PORT, "0.0.0.0", () => {
     context: "startup",
     port: appConfig.PORT,
     env: appConfig.NODE_ENV,
-    healthUrl: `http://localhost:${appConfig.PORT}/health`,
+    healthUrl: `http://localhost:${appConfig.PORT}/api/health`,
   });
 });

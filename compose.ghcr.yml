@@ -30,7 +30,7 @@ services:
     restart: unless-stopped
 
   database:
-    image: postgres:15
+    image: postgres:18.7
     container_name: ics_postgres
     env_file:
       - .env
@@ -38,7 +38,8 @@ services:
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      # Postgres 18+ stores PGDATA under /var/lib/postgresql/<major>/docker.
+      - postgres_data:/var/lib/postgresql
       - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
